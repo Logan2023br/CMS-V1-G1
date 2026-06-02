@@ -88,6 +88,7 @@ function registerEscalateHorizontalScrollIssueTool(server: McpServer): void {
         - crisp_session_id (optional but STRONGLY recommended)
         - customer_last_message_text (optional but STRONGLY recommended) — Verbatim user message.
         - customer_homepage_url (optional URL) — Customer's Shopify store homepage. REQUIRED to be present when escalation needs store access; if missing the tool returns 'customer_homepage_url' in missing_info and Hugo must ask the customer.
+        - homepage_provided_by_customer (optional boolean) — Set TRUE only when the CUSTOMER themselves typed their homepage URL in chat. NEVER infer or guess customer_homepage_url from the editor link or any other source. If you pass customer_homepage_url you MUST also set homepage_provided_by_customer=true, and only when the customer actually sent it. If you do not have a customer-provided homepage, omit it — the tool will ask the customer.
         - user_exited_editor (required) — Boolean. Must be TRUE before the tool can escalate. The customer has explicitly confirmed they have exited the PageFly editor. Ask the customer first (see new STEP below) and pass false until they confirm.
 
         ===========================================================
