@@ -72,12 +72,6 @@ const ESCALATE_THEME_OVERRIDE_INPUT_SHAPE = z.object({
     .describe(
       "OPTIONAL — the customer's Shopify store homepage URL (e.g. https://yourstore.com). REQUIRED to be present when store access has not yet been granted, so the technical team's access-request note can reference the exact store. If you do not have it yet, Hugo MUST ask the customer first; the tool will surface 'customer_homepage_url' in missing_info if it is missing."
     ),
-  homepage_provided_by_customer: z
-    .boolean()
-    .optional()
-    .describe(
-      "Set TRUE only when the CUSTOMER themselves typed their store homepage URL in chat. NEVER set true for a homepage inferred/guessed from the editor link or any other source. When false/absent, the tool will ask the customer for their homepage."
-    ),
 
   user_exited_editor: z
     .boolean()
