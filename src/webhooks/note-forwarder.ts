@@ -7,6 +7,7 @@ import {
   postCrispPrivateNote,
   postCrispText,
   fetchConversationMessages,
+  fetchConversationMeta,
 } from "@/lib/crisp.js";
 import {
   buildPrompt,
@@ -14,10 +15,14 @@ import {
   parseClaudeResponse,
   stripHugoPrefix,
   translateAccessInstructions,
+  classifyTsNote,
   type CustomerMessage,
+  type TsNoteIntent,
+  type ConversationLine,
 } from "@/lib/anthropic.js";
 import {
   matchAccessAcknowledged,
+  hasStoreAccess,
   ENGLISH_ACCESS_INSTRUCTIONS,
 } from "@/lib/store-access.js";
 
@@ -45,6 +50,37 @@ function extractCustomerTexts(messages: CrispLikeMessage[]): CustomerMessage[] {
     out.push({ text });
   }
   return out.slice(-MAX_CUSTOMER_MESSAGES);
+}
+
+const MAX_HISTORY_LINES = 8;
+
+function extractConversationHistory(
+  messages: CrispLikeMessage[],
+  max = MAX_HISTORY_LINES
+): ConversationLine[] {
+  const out: ConversationLine[] = [];
+  for (const m of messages) {
+    if (typeof m.content !== "string") continue;
+    const text = m.content.trim();
+    if (!text) continue;
+    if (m.from === "user" && m.type === "text") {
+      out.push({ role: "customer", text });
+    } else if (m.from === "operator" && (m.type === "text" || m.type === "note")) {
+      out.push({ role: "operator", text });
+    }
+  }
+  return out.slice(-max);
+}
+
+function resolveNoteIntent(args: {
+  fastPathMatched: boolean;
+  classification: { ok: boolean; intent?: TsNoteIntent };
+}): TsNoteIntent {
+  if (args.fastPathMatched) return "access_instructions";
+  if (args.classification.ok && args.classification.intent) {
+    return args.classification.intent;
+  }
+  return "relay"; // fallback when the classifier fails
 }
 
 /**************************************************************************
@@ -80,10 +116,35 @@ async function forwardNoteToCustomer(args: ForwardArgs): Promise<void> {
     return;
   }
   const customerMessages = extractCustomerTexts(fetched.messages);
+  const history = extractConversationHistory(fetched.messages);
 
-  // 2) Special case: TS posted "Hugo: đã xin access xong" — send standard
-  //    Shopify access instructions translated to the customer's language.
-  if (matchAccessAcknowledged(noteContent)) {
+  // Determine store-access state (best-effort; on failure treat as NOT granted).
+  const metaResult = await fetchConversationMeta(sessionId, creds);
+  const storeAccessGranted = !metaResult.error && hasStoreAccess(metaResult.meta);
+
+  // Resolve intent: exact-phrase fast-path, else LLM classifier (fallback => relay).
+  const fastPathMatched = matchAccessAcknowledged(noteContent);
+  let classification: { ok: boolean; intent?: TsNoteIntent; error?: string } = {
+    ok: true,
+    intent: "access_instructions",
+  };
+  if (!fastPathMatched) {
+    classification = await classifyTsNote({
+      note: stripHugoPrefix(noteContent),
+      storeAccessGranted,
+      history,
+    });
+    if (!classification.ok) {
+      console.error(
+        `[note-forwarder] session=${sessionId}: classifyTsNote failed: ${classification.error}`
+      );
+    }
+  }
+  const intent = resolveNoteIntent({ fastPathMatched, classification });
+
+  // 2) Access-acknowledgement → send standard Shopify access instructions
+  //    translated to the customer's language (check notification + accept request).
+  if (intent === "access_instructions") {
     const translation = await translateAccessInstructions(
       ENGLISH_ACCESS_INSTRUCTIONS,
       customerMessages
@@ -182,4 +243,9 @@ async function forwardNoteToCustomer(args: ForwardArgs): Promise<void> {
  * EXPORTS
  ***************************************************************************/
 
-export { forwardNoteToCustomer, extractCustomerTexts };
+export {
+  forwardNoteToCustomer,
+  extractCustomerTexts,
+  extractConversationHistory,
+  resolveNoteIntent,
+};
