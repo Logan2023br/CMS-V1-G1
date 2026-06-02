@@ -4,6 +4,10 @@ import {
   filterValidUrls,
   hasAnyReferenceMedia,
   formatReferenceMedia,
+  editorPageId,
+  makeDedupKey,
+  buildDedupMarker,
+  notesContainMarker,
 } from "./escalation-shared.ts";
 
 /**************************************************************************
@@ -135,4 +139,28 @@ test("formatReferenceMedia: respects custom label", () => {
     formatReferenceMedia({ hasAttachedFiles: true }, "screenshot"),
     "screenshot: customer attached files in ticket"
   );
+});
+
+/**************************************************************************
+ * dedup helpers
+ ***************************************************************************/
+
+test("editorPageId: extracts id query param", () => {
+  assert.equal(editorPageId("https://admin.shopify.com/store/s/apps/pagefly/editor?type=page&id=abc-123"), "abc-123");
+});
+test("editorPageId: no id => trimmed link", () => {
+  assert.equal(editorPageId("  https://shop.com/editor  "), "https://shop.com/editor");
+  assert.equal(editorPageId("not a url"), "not a url");
+});
+test("makeDedupKey: tool + page id", () => {
+  assert.equal(makeDedupKey("escalate_section_issue", "https://x/editor?id=abc"), "escalate_section_issue|abc");
+});
+test("buildDedupMarker: wraps key", () => {
+  assert.equal(buildDedupMarker("escalate_section_issue|abc"), "[ref:escalate_section_issue|abc]");
+});
+test("notesContainMarker: true when present, ignores non-string", () => {
+  const marker = "[ref:escalate_section_issue|abc]";
+  assert.equal(notesContainMarker([{ content: "Issue: x\n[ref:escalate_section_issue|abc]" }], marker), true);
+  assert.equal(notesContainMarker([{ content: "other note" }, { content: 5 as unknown as string }], marker), false);
+  assert.equal(notesContainMarker([], marker), false);
 });

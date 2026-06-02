@@ -1,8 +1,41 @@
 import {
   readCrispCreds,
   postCrispPrivateNote,
+  fetchConversationMessages,
 } from "@/lib/crisp.js";
 import { callClaude, generateCustomerReply } from "@/lib/anthropic.js";
+
+/**************************************************************************
+ * DEDUP HELPERS — one escalation note per (tool + editor page)
+ ***************************************************************************/
+
+function editorPageId(editorLink: string): string {
+  const trimmed = editorLink.trim();
+  try {
+    const id = new URL(trimmed).searchParams.get("id");
+    if (id && id.length > 0) return id;
+  } catch {
+    // not a URL — fall through to the raw link
+  }
+  return trimmed;
+}
+
+function makeDedupKey(toolName: string, editorLink: string): string {
+  return `${toolName}|${editorPageId(editorLink)}`;
+}
+
+function buildDedupMarker(dedupKey: string): string {
+  return `[ref:${dedupKey}]`;
+}
+
+function notesContainMarker(
+  messages: { content?: unknown }[],
+  marker: string
+): boolean {
+  return messages.some(
+    (m) => typeof m.content === "string" && m.content.includes(marker)
+  );
+}
 
 /**************************************************************************
  * CONSTANTS
@@ -277,6 +310,10 @@ export {
   pickMissingInfoMessage,
   translateIssueToEnglish,
   tryPostNoteWithScoring,
+  editorPageId,
+  makeDedupKey,
+  buildDedupMarker,
+  notesContainMarker,
   formatReferenceMedia,
   hasAnyReferenceMedia,
   type SessionMatchInfo,
