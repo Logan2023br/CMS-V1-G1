@@ -170,11 +170,6 @@ async function escalateAnimationIssueHandler(
       publishStatus: input.publish_status,
     },
     providedTicketUrl: input.ticket_url,
-    scoringInputs: {
-      customerLastMessageText: input.customer_last_message_text,
-      screenshotUrl: validReferenceUrls[0],
-      editorLink,
-    },
     formatNote: formatAnimationNoteContent,
   });
 

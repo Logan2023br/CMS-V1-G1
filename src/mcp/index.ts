@@ -14,20 +14,20 @@ import { registerTools } from "@/mcp/tools/index.js";
 function createMcpServer(): McpServer {
   const server = new McpServer(
     {
-      name    : "crisp-mcp-server-v1",
+      name    : "cms-v1-g1",
       version : "1.0.0",
     },
     {
       instructions: `
-        This server exposes tools to access the store's database information and to diagnose common PageFly issues. Use it to:
-        - Get user data (by ID or email address)
-        - Get product information (by ID)
-        - Get order details (by ID)
-        - Diagnose page-size issues (page exceeding the 256KB limit)
-        - Diagnose font issues (live page shows different font than the editor)
-        - Escalate scroll issues to the technical team via escalate_scroll_issue (page does not scroll or scrolls incorrectly)
+        This server exposes tools to escalate common PageFly issues to the technical team. Use it to:
+        - Escalate animation issues via escalate_animation_issue (animations not playing or behaving incorrectly)
+        - Escalate page-broken issues via escalate_page_broken_issue (page rendering broken or not loading)
+        - Escalate section issues via escalate_section_issue (a section is broken or misbehaving)
+        - Escalate horizontal-scroll issues via escalate_horizontal_scroll_issue (unwanted horizontal scrolling on the page)
+        - Escalate theme-override issues via escalate_theme_override_issue (the Shopify theme overrides PageFly styles)
+        - Escalate page-speed issues via escalate_speed_page_issue (page loads slowly or has poor performance)
 
-        Tools can be used successively to list a user's orders, then get an order details, and then get a product's information.
+        Each tool gathers the required context (store access, editor link) and posts an escalation note for the technical team.
       `,
     },
   );

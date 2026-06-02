@@ -1,16 +1,19 @@
-# Crisp MCP Demo Server
+# CMS-V1-G1 — PageFly Escalation MCP Server
 
-**Demo MCP (Model Context Protocol) server to showcase how to build and use MCP with Crisp.**
+**MCP (Model Context Protocol) server that lets Hugo AI escalate common PageFly issues to the technical team via Crisp.**
 
-This repository serves as a reference implementation for developers looking to experiment with MCP. It is ready to be deployed, tested, or built upon.
+Each tool gathers the required context (store access, editor link, issue details) and posts an escalation note into the Crisp conversation for the technical team to pick up.
 
-It exposes a MCP endpoint with three tools backed by mock-up data:
+It exposes a MCP endpoint with six escalation tools:
 
-- `get_user` → get a user by `email`
-- `get_order` → get an order by `id`
-- `get_product` → get a product by `id`
+- `escalate_animation_issue` → animations not playing or behaving incorrectly
+- `escalate_page_broken_issue` → page rendering broken or not loading
+- `escalate_section_issue` → a section is broken or misbehaving
+- `escalate_horizontal_scroll_issue` → unwanted horizontal scrolling on the page
+- `escalate_theme_override_issue` → the Shopify theme overrides PageFly styles
+- `escalate_speed_page_issue` → page loads slowly or has poor performance
 
-_This demo is built using the [@modelcontextprotocol Typescript SDK](https://github.com/modelcontextprotocol/typescript-sdk). Visit their repo for more details and documentation on MCP._
+_This server is built using the [@modelcontextprotocol Typescript SDK](https://github.com/modelcontextprotocol/typescript-sdk). Visit their repo for more details and documentation on MCP._
 
 ## I. Installing & Running
 
@@ -19,7 +22,7 @@ _To get started with this MCP server, you can either run it locally or use the h
 ### Using the hosted version
 
 This MCP server comes already hosted at and ready to be connected to your Crisp workspace if you wish to test it out quickly.
-You can access it at: https://crisp-mcp-demo.fly.dev/mcp
+You can access it at: https://cms-v1-g1.fly.dev/mcp
 
 ### Running locally
 
@@ -33,8 +36,8 @@ You can access it at: https://crisp-mcp-demo.fly.dev/mcp
 Open a terminal in your desired folder and run:
 
 ```sh
-git clone https://github.com/crisp-im/crisp-mcp-demo.git
-cd crisp-mcp-demo
+git clone https://github.com/crisp-im/cms-v1-g1.git
+cd cms-v1-g1
 ```
 
 #### Step 2 — Running the server
@@ -96,7 +99,7 @@ We recommend also checking out [our official documentation](https://docs.crisp.c
 
 ![Add MCP server](assets/add-mcp-server.png)
 
-#### Step 3 — Enter your MCP server's URL (either your hosted/tunneled URL our [hosted version](https://crisp-mcp-demo.fly.dev/mcp)) and hit **Add MCP Server**.
+#### Step 3 — Enter your MCP server's URL (either your hosted/tunneled URL our [hosted version](https://cms-v1-g1.fly.dev/mcp)) and hit **Add MCP Server**.
 
 ![Add MCP Now](assets/add-mcp-now.png)
 
@@ -115,47 +118,36 @@ We recommend also checking out [our official documentation](https://docs.crisp.c
 
 ## III. Testing the MCP server
 
-_Still in the **Automations** menu, you can go to **Playground** to test your MCP server and different AI models. Ask it a question!_
+_Still in the **Automations** menu, you can go to **Playground** to test your MCP server and different AI models. Describe a PageFly issue and let the AI pick the right escalation tool!_
 
 ### Playground examples
 
-#### One-shot questions:
+#### One-shot questions (each should trigger one escalation tool):
 
-> Could you check if the refund of my order `OID_002` has been processed?
+> My PageFly animations stopped playing on the live page. → `escalate_animation_issue`
 
-> Hi, are the notifications enabled on my account `baptiste@acme.com`?
+> My published page is completely broken / won't load. → `escalate_page_broken_issue`
 
-#### The AI can chain multiple tool calls (eg. find your accunt, list recent orders and get product details):
+> One of my sections looks broken on the live store. → `escalate_section_issue`
 
-> Are the items of my order `OID_001` still under warranty?
+> There's a horizontal scrollbar appearing on my page. → `escalate_horizontal_scroll_issue`
 
-> When will my latest order be delivered? I'm `chris@acme.com`
+> My theme is overriding the styles I set in PageFly. → `escalate_theme_override_issue`
 
-#### Also try partial questions, and let the AI request additional information from you:
+> My PageFly page loads very slowly. → `escalate_speed_page_issue`
 
-> What was the amount of my last order?
+#### Let the AI gather context before escalating:
 
-> I can't find my tracking number, can you help me?
-
-### Available accounts & orders
-
-- chris@acme.com
-  - `OID_003`
-  - `OID_006`
-- baptiste@acme.com
-  - `OID_001`
-  - `OID_004`
-- dinis@acme.com
-  - `OID_002`
-  - `OID_005`
-  - `OID_007`
+Each tool needs context (store access confirmation, the PageFly editor link, and a clear
+description of the issue). When details are missing, the AI will ask follow-up questions
+before posting the escalation note into the Crisp conversation.
 
 ## MCP good practices
 
 ### MCP Design
 
 - **Server description:** Describe the general purpose of the MCP server
-- **Tool naming:** use clear and explicit names (e.g. `get_order`, not `orderLookup`)
+- **Tool naming:** use clear and explicit names (e.g. `escalate_animation_issue`, not `animFix`)
 - **Tool descriptions:** Concisely describe what the tool does, when to call it,
   and optionally provide use-case examples
 - **Schemas:** Provide precise schemas for tool inputs to ensure correct usage

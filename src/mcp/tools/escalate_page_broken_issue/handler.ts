@@ -134,10 +134,6 @@ async function escalatePageBrokenIssueHandler(
       userConsentedToPublish: input.user_consented_to_publish,
     },
     providedTicketUrl: input.ticket_url,
-    scoringInputs: {
-      customerLastMessageText: input.customer_last_message_text,
-      editorLink: validEditors[0],
-    },
     formatNote: formatPageBrokenNoteContent,
   });
 

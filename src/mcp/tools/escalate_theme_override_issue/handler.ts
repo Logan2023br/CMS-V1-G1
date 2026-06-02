@@ -147,11 +147,6 @@ async function escalateThemeOverrideIssueHandler(
       userConsentedToPublish: input.user_consented_to_publish,
     },
     providedTicketUrl: input.ticket_url,
-    scoringInputs: {
-      customerLastMessageText: input.customer_last_message_text,
-      screenshotUrl: validScreenshotUrls[0],
-      editorLink,
-    },
     formatNote: formatThemeOverrideNoteContent,
   });
 

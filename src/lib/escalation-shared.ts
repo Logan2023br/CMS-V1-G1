@@ -1,12 +1,7 @@
 import {
   readCrispCreds,
   postCrispPrivateNote,
-  fetchHugoConversations,
 } from "@/lib/crisp.js";
-import {
-  findBestSession,
-  type ScoringInputs,
-} from "@/lib/scoring.js";
 import { callClaude, generateCustomerReply } from "@/lib/anthropic.js";
 
 /**************************************************************************
@@ -204,7 +199,7 @@ interface PostNoteResult {
   posted: boolean;
   error?: string;
   sessionUsed?: string;
-  sessionSource?: "input" | "scored";
+  sessionSource?: "input";
   match?: SessionMatchInfo;
   noteContent: string;
 }
@@ -213,14 +208,13 @@ interface TryPostArgs<TFields> {
   hintedSessionId?: string;
   fields: TFields;
   providedTicketUrl?: string;
-  scoringInputs: ScoringInputs;
   formatNote: (fields: TFields, ticketUrl: string) => string;
 }
 
 async function tryPostNoteWithScoring<TFields>(
   args: TryPostArgs<TFields>
 ): Promise<PostNoteResult> {
-  const { hintedSessionId, fields, providedTicketUrl, scoringInputs, formatNote } = args;
+  const { hintedSessionId, fields, providedTicketUrl, formatNote } = args;
 
   const creds = readCrispCreds();
   if (!creds) {
@@ -232,7 +226,8 @@ async function tryPostNoteWithScoring<TFields>(
     };
   }
 
-  // 1) Hugo truyền session_id → POST thẳng, không cần scoring.
+  // 1) crisp_session_id (injected from the x-crisp-session-id header on every
+  //    Crisp MCP call) → POST the note directly to that conversation.
   if (hintedSessionId) {
     const ticketUrl = providedTicketUrl ?? buildTicketUrl(creds.websiteId, hintedSessionId);
     const noteContent = formatNote(fields, ticketUrl);
@@ -254,58 +249,14 @@ async function tryPostNoteWithScoring<TFields>(
     };
   }
 
-  // 2) Auto-resolve qua hybrid scoring.
-  const list = await fetchHugoConversations(creds);
-  if (list.error) {
-    return {
-      posted: false,
-      error: list.error,
-      noteContent: formatNote(fields, providedTicketUrl ?? TICKET_URL_FALLBACK),
-    };
-  }
-  if (list.conversations.length === 0) {
-    return {
-      posted: false,
-      error: "Hugo's inbox không có conversation nào để match.",
-      noteContent: formatNote(fields, providedTicketUrl ?? TICKET_URL_FALLBACK),
-    };
-  }
-
-  const best = findBestSession(list.conversations, scoringInputs);
-  const matchInfo: SessionMatchInfo = {
-    score: best.score,
-    signalsMatched: best.signalsMatched,
-    thresholdMet: best.thresholdMet,
-  };
-
-  if (!best.thresholdMet || !best.sessionId) {
-    return {
-      posted: false,
-      error: `Không tìm thấy conversation đủ tin cậy (top score ${best.score} < threshold 50). Signals: [${best.signalsMatched.join(", ")}]. Hugo nên xin user paste lại link hoặc dev xử tay.`,
-      match: matchInfo,
-      noteContent: formatNote(fields, providedTicketUrl ?? TICKET_URL_FALLBACK),
-    };
-  }
-
-  const ticketUrl = providedTicketUrl ?? buildTicketUrl(creds.websiteId, best.sessionId);
-  const noteContent = formatNote(fields, ticketUrl);
-  const r = await postCrispPrivateNote(best.sessionId, noteContent, creds);
-  if (r.ok) {
-    return {
-      posted: true,
-      sessionUsed: best.sessionId,
-      sessionSource: "scored",
-      match: matchInfo,
-      noteContent,
-    };
-  }
+  // 2) No session_id on the request. Crisp injects `x-crisp-session-id` into
+  //    crisp_session_id on every MCP call, so reaching here means it was absent
+  //    — we cannot resolve the conversation, so do not post.
   return {
     posted: false,
-    error: `Auto-resolved session ${best.sessionId} (score ${best.score}, signals [${best.signalsMatched.join(", ")}]) but POSTing failed: ${r.error}`,
-    sessionUsed: best.sessionId,
-    sessionSource: "scored",
-    match: matchInfo,
-    noteContent,
+    error:
+      "Missing crisp_session_id — Crisp did not provide the conversation session on this MCP request, so the escalation note cannot be posted.",
+    noteContent: formatNote(fields, providedTicketUrl ?? TICKET_URL_FALLBACK),
   };
 }
 

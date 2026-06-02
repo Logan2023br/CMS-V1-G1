@@ -154,11 +154,6 @@ async function escalateHorizontalScrollIssueHandler(
       publishStatus: input.publish_status,
     },
     providedTicketUrl: input.ticket_url,
-    scoringInputs: {
-      customerLastMessageText: input.customer_last_message_text,
-      screenshotUrl: validScreenshotUrls[0],
-      editorLink,
-    },
     formatNote: formatHScrollNoteContent,
   });
 

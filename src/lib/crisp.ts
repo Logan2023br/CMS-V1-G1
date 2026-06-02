@@ -3,7 +3,6 @@
  ***************************************************************************/
 
 import crypto from "node:crypto";
-import { type ConversationLite } from "@/lib/scoring.js";
 
 interface CrispCreds {
   websiteId: string;
@@ -16,13 +15,6 @@ interface NoteUser {
   nickname: string;
   avatar: string;
 }
-
-interface FetchListResult {
-  conversations: ConversationLite[];
-  error?: string;
-}
-
-const HUGO_INBOX_FILTER = "_internal:agent";
 
 /**************************************************************************
  * CREDENTIAL READERS
@@ -84,6 +76,9 @@ async function postCrispPrivateNote(
     from: "operator",
     origin: "chat",
     content,
+    // Mark as bot-originated so Crisp does NOT treat this as a human operator
+    // takeover (which would move the conversation out of the automated box).
+    automated: true,
   };
   if (noteUser) body.user = noteUser;
   if (mentions && mentions.length > 0) body.mentions = mentions;
@@ -127,6 +122,9 @@ async function postCrispText(
     from: "operator",
     origin: "chat",
     content,
+    // Mark as bot-originated so Crisp does NOT treat this as a human operator
+    // takeover (which would move the conversation out of the automated box).
+    automated: true,
   };
   if (noteUser) body.user = noteUser;
 
@@ -153,34 +151,6 @@ async function postCrispText(
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return { ok: false, error: `Network/exception: ${message}` };
-  }
-}
-
-async function fetchHugoConversations(creds: CrispCreds): Promise<FetchListResult> {
-  const url =
-    `https://api.crisp.chat/v1/website/${creds.websiteId}/conversations/1` +
-    `?filter_inbox_id=${encodeURIComponent(HUGO_INBOX_FILTER)}`;
-
-  try {
-    const response = await fetch(url, {
-      headers: {
-        "Authorization": buildAuthHeader(creds),
-        "X-Crisp-Tier": "plugin",
-      },
-    });
-    if (!response.ok) {
-      const responseBody = await response.text();
-      return {
-        conversations: [],
-        error: `Crisp list-conversations ${response.status}: ${responseBody.slice(0, 300)}`,
-      };
-    }
-    const json = (await response.json()) as { data?: unknown };
-    const items = Array.isArray(json.data) ? (json.data as ConversationLite[]) : [];
-    return { conversations: items };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return { conversations: [], error: `Network/exception: ${message}` };
   }
 }
 
@@ -282,14 +252,11 @@ export {
   buildAuthHeader,
   postCrispPrivateNote,
   postCrispText,
-  fetchHugoConversations,
   fetchConversationMessages,
   fetchConversationMeta,
   verifyHmacSignature,
-  HUGO_INBOX_FILTER,
   type CrispCreds,
   type NoteUser,
-  type FetchListResult,
   type CrispMessage,
   type FetchMessagesResult,
   type CrispMeta,
