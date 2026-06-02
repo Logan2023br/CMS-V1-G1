@@ -135,6 +135,7 @@ async function escalatePageBrokenIssueHandler(
 
   const noteResult: PostNoteResult = await tryPostNoteWithScoring({
     hintedSessionId: input.crisp_session_id,
+    customerLastMessageText: input.customer_last_message_text,
     dedupKey: makeDedupKey("escalate_page_broken_issue", validEditors.join(",")),
     fields: {
       issueDescription: issueDescriptionEn,

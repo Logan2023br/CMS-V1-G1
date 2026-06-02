@@ -146,6 +146,7 @@ async function escalateSpeedPageIssueHandler(
 
   const noteResult: PostNoteResult = await tryPostNoteWithScoring({
     hintedSessionId: input.crisp_session_id,
+    customerLastMessageText: input.customer_last_message_text,
     dedupKey: makeDedupKey("escalate_speed_page_issue", editorLink),
     fields: {
       issueDescription: issueDescriptionEn,

@@ -153,6 +153,7 @@ async function escalateHorizontalScrollIssueHandler(
 
   const noteResult: PostNoteResult = await tryPostNoteWithScoring({
     hintedSessionId: input.crisp_session_id,
+    customerLastMessageText: input.customer_last_message_text,
     dedupKey: makeDedupKey("escalate_horizontal_scroll_issue", editorLink),
     fields: {
       issueDescription: issueDescriptionEn,

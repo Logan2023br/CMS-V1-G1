@@ -1,6 +1,7 @@
 import {
   readCrispCreds,
   postCrispPrivateNote,
+  postCrispText,
   fetchConversationMessages,
 } from "@/lib/crisp.js";
 import { callClaude, generateCustomerReply } from "@/lib/anthropic.js";
@@ -268,6 +269,7 @@ interface PostNoteResult {
 interface TryPostArgs<TFields> {
   hintedSessionId?: string;
   dedupKey?: string;
+  customerLastMessageText?: string;
   fields: TFields;
   providedTicketUrl?: string;
   formatNote: (fields: TFields, ticketUrl: string) => string;
@@ -276,7 +278,7 @@ interface TryPostArgs<TFields> {
 async function tryPostNoteWithScoring<TFields>(
   args: TryPostArgs<TFields>
 ): Promise<PostNoteResult> {
-  const { hintedSessionId, dedupKey, fields, providedTicketUrl, formatNote } = args;
+  const { hintedSessionId, dedupKey, customerLastMessageText, fields, providedTicketUrl, formatNote } = args;
 
   const creds = readCrispCreds();
   if (!creds) {
@@ -294,6 +296,14 @@ async function tryPostNoteWithScoring<TFields>(
     const ticketUrl = providedTicketUrl ?? buildTicketUrl(creds.websiteId, hintedSessionId);
     let noteContent = formatNote(fields, ticketUrl);
 
+    // Send the "we've forwarded it, please wait" message to the customer
+    // DIRECTLY (server-side, automated) so delivery does not depend on the AI
+    // agent relaying next_step_for_user.
+    const sendWaitMessage = async () => {
+      const waitMsg = await pickWaitMessage(customerLastMessageText);
+      await postCrispText(hintedSessionId, waitMsg, creds);
+    };
+
     // Dedup: one note per (tool + editor page). If a prior note in this
     // conversation already carries the same marker, skip posting. A failed
     // read does NOT block escalation (better one extra note than a dropped one).
@@ -301,6 +311,7 @@ async function tryPostNoteWithScoring<TFields>(
       const marker = buildDedupMarker(dedupKey);
       const existing = await fetchConversationMessages(hintedSessionId, creds);
       if (!existing.error && notesContainMarker(existing.messages, marker)) {
+        await sendWaitMessage();
         return {
           posted: false,
           duplicate: true,
@@ -314,6 +325,7 @@ async function tryPostNoteWithScoring<TFields>(
 
     const r = await postCrispPrivateNote(hintedSessionId, noteContent, creds);
     if (r.ok) {
+      await sendWaitMessage();
       return {
         posted: true,
         sessionUsed: hintedSessionId,
