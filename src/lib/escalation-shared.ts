@@ -38,6 +38,33 @@ function notesContainMarker(
 }
 
 /**************************************************************************
+ * CUSTOMER-SENT URL VERIFICATION — a URL is trusted only when the customer
+ * actually typed it in chat (deterministic; not a Hugo-set flag).
+ ***************************************************************************/
+
+function urlAppearsInMessages(
+  url: string | undefined,
+  customerTexts: string[]
+): boolean {
+  if (!url) return false;
+  const needle = url.trim().toLowerCase().replace(/\/+$/, "");
+  if (!needle) return false;
+  return customerTexts.some(
+    (t) => typeof t === "string" && t.toLowerCase().includes(needle)
+  );
+}
+
+async function fetchCustomerTexts(sessionId: string): Promise<string[]> {
+  const creds = readCrispCreds();
+  if (!creds || !sessionId) return [];
+  const res = await fetchConversationMessages(sessionId, creds);
+  if (res.error) return [];
+  return res.messages
+    .filter((m) => m.from === "user" && m.type === "text" && typeof m.content === "string")
+    .map((m) => m.content as string);
+}
+
+/**************************************************************************
  * CONSTANTS
  ***************************************************************************/
 
@@ -335,6 +362,8 @@ export {
   makeDedupKey,
   buildDedupMarker,
   notesContainMarker,
+  urlAppearsInMessages,
+  fetchCustomerTexts,
   formatReferenceMedia,
   hasAnyReferenceMedia,
   type SessionMatchInfo,

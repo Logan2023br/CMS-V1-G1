@@ -8,6 +8,7 @@ import {
   makeDedupKey,
   buildDedupMarker,
   notesContainMarker,
+  urlAppearsInMessages,
 } from "./escalation-shared.ts";
 
 /**************************************************************************
@@ -163,4 +164,14 @@ test("notesContainMarker: true when present, ignores non-string", () => {
   assert.equal(notesContainMarker([{ content: "Issue: x\n[ref:escalate_section_issue|abc]" }], marker), true);
   assert.equal(notesContainMarker([{ content: "other note" }, { content: 5 as unknown as string }], marker), false);
   assert.equal(notesContainMarker([], marker), false);
+});
+
+test("urlAppearsInMessages: matches ignoring trailing slash + case", () => {
+  assert.equal(urlAppearsInMessages("https://shop.com/", ["here: https://shop.com"]), true);
+  assert.equal(urlAppearsInMessages("https://shop.com", ["my store https://SHOP.com/"]), true);
+});
+test("urlAppearsInMessages: false when not present / empty / undefined", () => {
+  assert.equal(urlAppearsInMessages("https://pagefly.io/", ["https://realstore.com"]), false);
+  assert.equal(urlAppearsInMessages(undefined, ["x"]), false);
+  assert.equal(urlAppearsInMessages("https://shop.com", []), false);
 });
