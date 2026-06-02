@@ -6,6 +6,8 @@ import {
   stripHugoPrefix,
   hasHugoPrefix,
   SYSTEM_PROMPT,
+  buildClassifyPrompt,
+  parseClassifyResponse,
 } from "./anthropic.ts";
 
 test("hasHugoPrefix: case-insensitive match after trim", () => {
@@ -76,4 +78,45 @@ test("parseClaudeResponse: real text => reply with trimmed text", () => {
     parseClaudeResponse("  Could you let us know when this started?  "),
     { kind: "reply", text: "Could you let us know when this started?" }
   );
+});
+
+test("parseClassifyResponse: ACCESS_INSTRUCTIONS token => access_instructions", () => {
+  assert.equal(parseClassifyResponse("ACCESS_INSTRUCTIONS"), "access_instructions");
+  assert.equal(parseClassifyResponse("  access_instructions  "), "access_instructions");
+});
+
+test("parseClassifyResponse: RELAY token => relay", () => {
+  assert.equal(parseClassifyResponse("RELAY"), "relay");
+});
+
+test("parseClassifyResponse: anything unclear => relay (safe default)", () => {
+  assert.equal(parseClassifyResponse(""), "relay");
+  assert.equal(parseClassifyResponse("I think this is access"), "relay");
+});
+
+test("buildClassifyPrompt: embeds store-access state, note, and history", () => {
+  const out = buildClassifyPrompt({
+    note: "done",
+    storeAccessGranted: false,
+    history: [
+      { role: "operator", text: "@Logan please request collaborator access" },
+      { role: "customer", text: "ok" },
+    ],
+  });
+  assert.match(out.userMessage, /Store access granted: NO/);
+  assert.match(out.userMessage, /\[operator\] "@Logan please request collaborator access"/);
+  assert.match(out.userMessage, /\[customer\] "ok"/);
+  assert.match(out.userMessage, /"done"/);
+  assert.ok(out.system.includes("ACCESS_INSTRUCTIONS"));
+  assert.ok(out.system.includes("RELAY"));
+});
+
+test("buildClassifyPrompt: store access granted shows YES and empty history", () => {
+  const out = buildClassifyPrompt({
+    note: "done",
+    storeAccessGranted: true,
+    history: [],
+  });
+  assert.match(out.userMessage, /Store access granted: YES/);
+  assert.match(out.userMessage, /Recent conversation history: \(none\)/);
 });

@@ -18,6 +18,19 @@ interface BuildPromptOutput {
   userMessage: string;
 }
 
+type TsNoteIntent = "access_instructions" | "relay";
+
+interface ConversationLine {
+  role: "customer" | "operator";
+  text: string;
+}
+
+interface ClassifyArgs {
+  note: string; // prefix-stripped TS note
+  storeAccessGranted: boolean;
+  history: ConversationLine[]; // recent messages incl. operator notes, most-recent last
+}
+
 const SYSTEM_PROMPT =
   `You are an assistant that translates and rephrases internal support notes into customer-facing messages.\n\n` +
   `The technical support team writes a note in Vietnamese starting with "Hugo:". Your job:\n` +
@@ -64,6 +77,63 @@ function parseClaudeResponse(rawText: string): { kind: "reply"; text: string } |
     return { kind: "skip" };
   }
   return { kind: "reply", text: trimmed };
+}
+
+/**************************************************************************
+ * TS-NOTE INTENT CLASSIFIER
+ ***************************************************************************/
+
+const CLASSIFY_SYSTEM_PROMPT =
+  `You classify an internal support note (written by a technical-support operator, ` +
+  `prefixed "Hugo:") into exactly one of two intents, then output ONLY that intent token.\n\n` +
+  `Intents:\n` +
+  `- ACCESS_INSTRUCTIONS: the team has SENT/REQUESTED Shopify collaborator access and the ` +
+  `customer should now be told to check their Shopify notification and ACCEPT the request. ` +
+  `Typical when store access is NOT yet granted. Examples: "done", "done access", ` +
+  `"đã xin access xong", "requested access, tell client to accept".\n` +
+  `- RELAY: anything else — the fix is finished, or the operator asks you to relay a specific ` +
+  `message. Examples: "done" when access is ALREADY granted (means fix done), ` +
+  `"please tell the client to send their theme name", "you can publish now".\n\n` +
+  `Decision rules:\n` +
+  `1. If store access is ALREADY GRANTED, the note is almost never ACCESS_INSTRUCTIONS — ` +
+  `prefer RELAY.\n` +
+  `2. If store access is NOT granted AND recent history shows an access request was just made, ` +
+  `an acknowledgement/"done"-type note means ACCESS_INSTRUCTIONS.\n` +
+  `3. If the note clearly asks to relay a specific message, output RELAY regardless.\n\n` +
+  `Output ONLY one token: ACCESS_INSTRUCTIONS or RELAY. No other text.`;
+
+function buildClassifyPrompt(args: ClassifyArgs): BuildPromptOutput {
+  const lines: string[] = [];
+  lines.push(`Store access granted: ${args.storeAccessGranted ? "YES" : "NO"}`);
+  lines.push("");
+  if (args.history.length === 0) {
+    lines.push("Recent conversation history: (none)");
+  } else {
+    lines.push("Recent conversation history (most recent last):");
+    args.history.forEach((h, i) => {
+      lines.push(`${i + 1}. [${h.role}] ${JSON.stringify(h.text)}`);
+    });
+  }
+  lines.push("");
+  lines.push("TS note to classify:");
+  lines.push(JSON.stringify(args.note));
+  return { system: CLASSIFY_SYSTEM_PROMPT, userMessage: lines.join("\n") };
+}
+
+function parseClassifyResponse(rawText: string): TsNoteIntent {
+  return rawText.trim().toUpperCase().startsWith("ACCESS_INSTRUCTIONS")
+    ? "access_instructions"
+    : "relay";
+}
+
+async function classifyTsNote(
+  args: ClassifyArgs
+): Promise<{ ok: boolean; intent?: TsNoteIntent; error?: string }> {
+  const result = await callClaude(buildClassifyPrompt(args));
+  if (!result.ok || !result.text) {
+    return { ok: false, error: result.error ?? "classifier returned no text" };
+  }
+  return { ok: true, intent: parseClassifyResponse(result.text) };
 }
 
 /**************************************************************************
@@ -252,8 +322,14 @@ export {
   callClaude,
   translateAccessInstructions,
   generateCustomerReply,
+  buildClassifyPrompt,
+  parseClassifyResponse,
+  classifyTsNote,
   NOTE_TRIGGER_PREFIX,
   SYSTEM_PROMPT,
+  type TsNoteIntent,
+  type ConversationLine,
+  type ClassifyArgs,
   type CustomerMessage,
   type BuildPromptInputs,
   type BuildPromptOutput,
