@@ -154,6 +154,15 @@ function isValidHomepageUrl(value: string | undefined): boolean {
   }
 }
 
+// Homepage is only trusted when it is a valid URL AND Hugo confirmed the
+// customer actually provided it (not inferred from the editor link).
+function mustAskHomepage(
+  customerHomepageUrl?: string,
+  homepageProvidedByCustomer?: boolean
+): boolean {
+  return !isValidHomepageUrl(customerHomepageUrl) || homepageProvidedByCustomer !== true;
+}
+
 /**************************************************************************
  * ORCHESTRATOR — requireStoreAccess
  ***************************************************************************/
@@ -174,7 +183,8 @@ type AccessCheckResult =
 async function requireStoreAccess(
   sessionId: string,
   customerLastMessageText?: string,
-  customerHomepageUrl?: string
+  customerHomepageUrl?: string,
+  homepageProvidedByCustomer?: boolean
 ): Promise<AccessCheckResult> {
   if (!sessionId) {
     return {
@@ -215,7 +225,7 @@ async function requireStoreAccess(
   // 2) Access is NOT granted. Before posting the @Logan note, ensure we have
   // the customer's homepage URL — Logan needs to know which store to send
   // the access request to. If not provided, ask the customer first.
-  if (!isValidHomepageUrl(customerHomepageUrl)) {
+  if (mustAskHomepage(customerHomepageUrl, homepageProvidedByCustomer)) {
     return {
       ready: false,
       output: {
@@ -284,6 +294,7 @@ export {
   ACCESS_ACK_PREFIX,
   hasStoreAccess,
   isValidHomepageUrl,
+  mustAskHomepage,
   pickAccessPendingWaitMessage,
   pickAskHomepageMessage,
   matchAccessAcknowledged,

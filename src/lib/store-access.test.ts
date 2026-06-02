@@ -8,6 +8,7 @@ import {
   AT_LOGAN_NOTE_CONTENT,
   ENGLISH_ACCESS_INSTRUCTIONS,
   matchAccessAcknowledged,
+  mustAskHomepage,
 } from "./store-access.ts";
 
 test("hasStoreAccess: non-empty URL string => true", () => {
@@ -101,4 +102,21 @@ test("matchAccessAcknowledged: other Hugo: notes do NOT match", () => {
 test("matchAccessAcknowledged: empty / undefined => false", () => {
   assert.equal(matchAccessAcknowledged(""), false);
   assert.equal(matchAccessAcknowledged(undefined), false);
+});
+
+test("mustAskHomepage: valid url + flag true => false (do not ask)", () => {
+  assert.equal(mustAskHomepage("https://shop.com", true), false);
+});
+
+test("mustAskHomepage: valid url + flag false => true (ask)", () => {
+  assert.equal(mustAskHomepage("https://shop.com", false), true);
+});
+
+test("mustAskHomepage: valid url + flag undefined => true (ask)", () => {
+  assert.equal(mustAskHomepage("https://shop.com", undefined), true);
+});
+
+test("mustAskHomepage: no url + flag true => true (ask)", () => {
+  assert.equal(mustAskHomepage(undefined, true), true);
+  assert.equal(mustAskHomepage("not-a-url", true), true);
 });
