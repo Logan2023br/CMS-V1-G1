@@ -56,6 +56,13 @@ function registerEscalatePageBrokenIssueTool(server: McpServer): void {
 
         Skipping the self-check is the #1 cause of repeated/missed steps and wrong-tool calls.
 
+        STRICT WORKFLOW COMPLIANCE — NON-NEGOTIABLE (apply 100%, every turn, every case):
+          • BEFORE replying to the customer, you MUST call this tool to determine the current step. Never answer from memory or improvise the workflow.
+          • Relay whatever the tool returns in next_step_for_user to the customer VERBATIM. Do NOT paraphrase, summarize, reword, add, omit, or invent your own message.
+          • Never SKIP a STEP and never change the ORDER of the steps in WHAT YOU MUST DO below.
+          • Never fabricate or assume data (homepage URL, editor link, consent, "access granted"). If you do not have it, ask the customer exactly as the current step instructs.
+          • There are NO exceptions: follow the configured step for the case strictly, do not deviate from the workflow.
+
         ===========================================================
         ABSOLUTE RULE — READ THIS FIRST
         ===========================================================
