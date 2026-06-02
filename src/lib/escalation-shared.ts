@@ -231,6 +231,7 @@ interface SessionMatchInfo {
 interface PostNoteResult {
   posted: boolean;
   error?: string;
+  duplicate?: boolean;
   sessionUsed?: string;
   sessionSource?: "input";
   match?: SessionMatchInfo;
@@ -239,6 +240,7 @@ interface PostNoteResult {
 
 interface TryPostArgs<TFields> {
   hintedSessionId?: string;
+  dedupKey?: string;
   fields: TFields;
   providedTicketUrl?: string;
   formatNote: (fields: TFields, ticketUrl: string) => string;
@@ -247,7 +249,7 @@ interface TryPostArgs<TFields> {
 async function tryPostNoteWithScoring<TFields>(
   args: TryPostArgs<TFields>
 ): Promise<PostNoteResult> {
-  const { hintedSessionId, fields, providedTicketUrl, formatNote } = args;
+  const { hintedSessionId, dedupKey, fields, providedTicketUrl, formatNote } = args;
 
   const creds = readCrispCreds();
   if (!creds) {
@@ -263,7 +265,26 @@ async function tryPostNoteWithScoring<TFields>(
   //    Crisp MCP call) → POST the note directly to that conversation.
   if (hintedSessionId) {
     const ticketUrl = providedTicketUrl ?? buildTicketUrl(creds.websiteId, hintedSessionId);
-    const noteContent = formatNote(fields, ticketUrl);
+    let noteContent = formatNote(fields, ticketUrl);
+
+    // Dedup: one note per (tool + editor page). If a prior note in this
+    // conversation already carries the same marker, skip posting. A failed
+    // read does NOT block escalation (better one extra note than a dropped one).
+    if (dedupKey) {
+      const marker = buildDedupMarker(dedupKey);
+      const existing = await fetchConversationMessages(hintedSessionId, creds);
+      if (!existing.error && notesContainMarker(existing.messages, marker)) {
+        return {
+          posted: false,
+          duplicate: true,
+          sessionUsed: hintedSessionId,
+          sessionSource: "input",
+          noteContent,
+        };
+      }
+      noteContent = `${noteContent}\n${marker}`;
+    }
+
     const r = await postCrispPrivateNote(hintedSessionId, noteContent, creds);
     if (r.ok) {
       return {
