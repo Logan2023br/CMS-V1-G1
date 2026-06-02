@@ -82,7 +82,8 @@ async function escalateHorizontalScrollIssueHandler(
   const access = await accessChecker(
     input.crisp_session_id ?? "",
     input.customer_last_message_text,
-    input.customer_homepage_url
+    input.customer_homepage_url,
+    input.homepage_provided_by_customer
   );
   if (!access.ready) {
     return {
