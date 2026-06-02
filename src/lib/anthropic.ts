@@ -100,6 +100,9 @@ const CLASSIFY_SYSTEM_PROMPT =
   `2. If store access is NOT granted AND recent history shows an access request was just made, ` +
   `an acknowledgement/"done"-type note means ACCESS_INSTRUCTIONS.\n` +
   `3. If the note clearly asks to relay a specific message, output RELAY regardless.\n\n` +
+  `Judge by the MEANING and INTENT of the note, in ANY language and ANY wording — ` +
+  `understand what the operator means; the examples are illustrative ONLY, do NOT ` +
+  `rely on matching specific keywords.\n\n` +
   `Output ONLY one token: ACCESS_INSTRUCTIONS or RELAY. No other text.`;
 
 function buildClassifyPrompt(args: ClassifyArgs): BuildPromptOutput {
@@ -149,6 +152,9 @@ const ACCESS_GRANTED_SYSTEM_PROMPT =
   `"done, I accept", "I granted access", "đã đồng ý cấp quyền rồi", "accepted").\n` +
   `Output NOT_YET for anything else (a question, "I don't see it", unrelated text, ` +
   `or only promising to do it later).\n\n` +
+  `Judge by the MEANING and INTENT of the message, in ANY language and ANY wording — ` +
+  `understand what the customer actually means, even if phrased indirectly. The ` +
+  `examples above are illustrative ONLY; do NOT rely on matching specific keywords.\n\n` +
   `Output ONLY one token: ACCESS_GRANTED or NOT_YET.`;
 
 function buildAccessGrantedPrompt(customerMessage: string): BuildPromptOutput {
