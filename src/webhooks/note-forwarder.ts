@@ -73,14 +73,16 @@ function extractConversationHistory(
 }
 
 function resolveNoteIntent(args: {
-  fastPathMatched: boolean;
+  keywordFallbackMatched: boolean;
   classification: { ok: boolean; intent?: TsNoteIntent };
 }): TsNoteIntent {
-  if (args.fastPathMatched) return "access_instructions";
+  // LLM classifier (understands meaning) is the primary decision.
   if (args.classification.ok && args.classification.intent) {
     return args.classification.intent;
   }
-  return "relay"; // fallback when the classifier fails
+  // Classifier failed → keyword failsafe for the canonical access-done phrase.
+  if (args.keywordFallbackMatched) return "access_instructions";
+  return "relay";
 }
 
 /**************************************************************************
@@ -122,25 +124,21 @@ async function forwardNoteToCustomer(args: ForwardArgs): Promise<void> {
   const metaResult = await fetchConversationMeta(sessionId, creds);
   const storeAccessGranted = !metaResult.error && hasStoreAccess(metaResult.meta);
 
-  // Resolve intent: exact-phrase fast-path, else LLM classifier (fallback => relay).
-  const fastPathMatched = matchAccessAcknowledged(noteContent);
-  let classification: { ok: boolean; intent?: TsNoteIntent; error?: string } = {
-    ok: true,
-    intent: "access_instructions",
-  };
-  if (!fastPathMatched) {
-    classification = await classifyTsNote({
-      note: stripHugoPrefix(noteContent),
-      storeAccessGranted,
-      history,
-    });
-    if (!classification.ok) {
-      console.error(
-        `[note-forwarder] session=${sessionId}: classifyTsNote failed: ${classification.error}`
-      );
-    }
+  // Resolve intent: ALWAYS run the LLM classifier first (it understands the
+  // meaning/intent in any language and wording). The exact-phrase keyword is only
+  // a failsafe used if the classifier call itself fails.
+  const classification = await classifyTsNote({
+    note: stripHugoPrefix(noteContent),
+    storeAccessGranted,
+    history,
+  });
+  if (!classification.ok) {
+    console.error(
+      `[note-forwarder] session=${sessionId}: classifyTsNote failed: ${classification.error}`
+    );
   }
-  const intent = resolveNoteIntent({ fastPathMatched, classification });
+  const keywordFallbackMatched = matchAccessAcknowledged(noteContent);
+  const intent = resolveNoteIntent({ keywordFallbackMatched, classification });
 
   // 2) Access-acknowledgement → send standard Shopify access instructions
   //    translated to the customer's language (check notification + accept request).

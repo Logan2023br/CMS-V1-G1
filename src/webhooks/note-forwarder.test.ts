@@ -75,28 +75,25 @@ test("extractConversationHistory: drops empty/non-string, caps at 8 most-recent"
   assert.equal(result[7].text, "m10");
 });
 
-test("resolveNoteIntent: fast-path keyword wins => access_instructions", () => {
-  const intent = resolveNoteIntent({
-    fastPathMatched: true,
-    classification: { ok: true, intent: "relay" },
-  });
-  assert.equal(intent, "access_instructions");
+test("resolveNoteIntent: LLM classifier decision wins (even over keyword)", () => {
+  // classifier understood the note → its intent is used, regardless of keyword
+  assert.equal(
+    resolveNoteIntent({ keywordFallbackMatched: true, classification: { ok: true, intent: "relay" } }),
+    "relay"
+  );
+  assert.equal(
+    resolveNoteIntent({ keywordFallbackMatched: false, classification: { ok: true, intent: "access_instructions" } }),
+    "access_instructions"
+  );
 });
 
-test("resolveNoteIntent: uses classifier intent when ok", () => {
+test("resolveNoteIntent: classifier failure => keyword failsafe, else relay", () => {
   assert.equal(
-    resolveNoteIntent({ fastPathMatched: false, classification: { ok: true, intent: "access_instructions" } }),
+    resolveNoteIntent({ keywordFallbackMatched: true, classification: { ok: false } }),
     "access_instructions"
   );
   assert.equal(
-    resolveNoteIntent({ fastPathMatched: false, classification: { ok: true, intent: "relay" } }),
-    "relay"
-  );
-});
-
-test("resolveNoteIntent: classifier failure => relay fallback", () => {
-  assert.equal(
-    resolveNoteIntent({ fastPathMatched: false, classification: { ok: false } }),
+    resolveNoteIntent({ keywordFallbackMatched: false, classification: { ok: false } }),
     "relay"
   );
 });
