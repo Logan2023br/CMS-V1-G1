@@ -8,6 +8,8 @@ import {
   SYSTEM_PROMPT,
   buildClassifyPrompt,
   parseClassifyResponse,
+  buildAccessGrantedPrompt,
+  parseAccessGrantedResponse,
 } from "./anthropic.ts";
 
 test("hasHugoPrefix: case-insensitive match after trim", () => {
@@ -119,4 +121,20 @@ test("buildClassifyPrompt: store access granted shows YES and empty history", ()
   });
   assert.match(out.userMessage, /Store access granted: YES/);
   assert.match(out.userMessage, /Recent conversation history: \(none\)/);
+});
+
+test("parseAccessGrantedResponse: ACCESS_GRANTED => true", () => {
+  assert.equal(parseAccessGrantedResponse("ACCESS_GRANTED"), true);
+  assert.equal(parseAccessGrantedResponse("  access_granted  "), true);
+});
+test("parseAccessGrantedResponse: NOT_YET / other => false", () => {
+  assert.equal(parseAccessGrantedResponse("NOT_YET"), false);
+  assert.equal(parseAccessGrantedResponse(""), false);
+  assert.equal(parseAccessGrantedResponse("maybe later"), false);
+});
+test("buildAccessGrantedPrompt: embeds message + tokens in system", () => {
+  const out = buildAccessGrantedPrompt("ok approved");
+  assert.match(out.userMessage, /"ok approved"/);
+  assert.ok(out.system.includes("ACCESS_GRANTED"));
+  assert.ok(out.system.includes("NOT_YET"));
 });

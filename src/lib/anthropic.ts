@@ -137,6 +137,42 @@ async function classifyTsNote(
 }
 
 /**************************************************************************
+ * ACCESS-GRANTED CLASSIFIER — has the customer confirmed they accepted the
+ * Shopify collaborator-access request?
+ ***************************************************************************/
+
+const ACCESS_GRANTED_SYSTEM_PROMPT =
+  `The customer was asked to ACCEPT a Shopify collaborator-access request in their ` +
+  `Shopify dashboard. Read their latest message and decide whether it CONFIRMS they ` +
+  `have already accepted / approved / granted that access.\n\n` +
+  `Output ACCESS_GRANTED if the message confirms acceptance (e.g. "ok approved", ` +
+  `"done, I accept", "I granted access", "đã đồng ý cấp quyền rồi", "accepted").\n` +
+  `Output NOT_YET for anything else (a question, "I don't see it", unrelated text, ` +
+  `or only promising to do it later).\n\n` +
+  `Output ONLY one token: ACCESS_GRANTED or NOT_YET.`;
+
+function buildAccessGrantedPrompt(customerMessage: string): BuildPromptOutput {
+  return {
+    system: ACCESS_GRANTED_SYSTEM_PROMPT,
+    userMessage: `Customer's latest message:\n${JSON.stringify(customerMessage)}`,
+  };
+}
+
+function parseAccessGrantedResponse(rawText: string): boolean {
+  return rawText.trim().toUpperCase().startsWith("ACCESS_GRANTED");
+}
+
+async function classifyAccessGranted(
+  customerMessage: string
+): Promise<{ ok: boolean; granted?: boolean; error?: string }> {
+  const result = await callClaude(buildAccessGrantedPrompt(customerMessage));
+  if (!result.ok || !result.text) {
+    return { ok: false, error: result.error ?? "classifier returned no text" };
+  }
+  return { ok: true, granted: parseAccessGrantedResponse(result.text) };
+}
+
+/**************************************************************************
  * NOTE PREFIX UTIL
  ***************************************************************************/
 
@@ -325,6 +361,9 @@ export {
   buildClassifyPrompt,
   parseClassifyResponse,
   classifyTsNote,
+  buildAccessGrantedPrompt,
+  parseAccessGrantedResponse,
+  classifyAccessGranted,
   NOTE_TRIGGER_PREFIX,
   SYSTEM_PROMPT,
   type TsNoteIntent,
