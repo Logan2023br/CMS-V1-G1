@@ -15,6 +15,7 @@ import {
   pickWaitMessage,
   translateIssueToEnglish,
   tryPostNoteWithScoring,
+  makeDedupKey,
   type PostNoteResult,
 } from "@/lib/escalation-shared.js";
 import { requireStoreAccess } from "@/lib/store-access.js";
@@ -162,6 +163,7 @@ async function escalateAnimationIssueHandler(
 
   const noteResult: PostNoteResult = await tryPostNoteWithScoring({
     hintedSessionId: input.crisp_session_id,
+    dedupKey: makeDedupKey("escalate_animation_issue", editorLink),
     fields: {
       issueDescription: issueDescriptionEn,
       editorLink,

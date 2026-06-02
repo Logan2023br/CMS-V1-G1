@@ -12,6 +12,7 @@ import {
   pickWaitMessage,
   translateIssueToEnglish,
   tryPostNoteWithScoring,
+  makeDedupKey,
   type PostNoteResult,
 } from "@/lib/escalation-shared.js";
 import { requireStoreAccess } from "@/lib/store-access.js";
@@ -128,6 +129,7 @@ async function escalatePageBrokenIssueHandler(
 
   const noteResult: PostNoteResult = await tryPostNoteWithScoring({
     hintedSessionId: input.crisp_session_id,
+    dedupKey: makeDedupKey("escalate_page_broken_issue", validEditors.join(",")),
     fields: {
       issueDescription: issueDescriptionEn,
       editorLinks: validEditors,

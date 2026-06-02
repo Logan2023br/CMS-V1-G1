@@ -14,6 +14,7 @@ import {
   pickWaitMessage,
   translateIssueToEnglish,
   tryPostNoteWithScoring,
+  makeDedupKey,
   type PostNoteResult,
 } from "@/lib/escalation-shared.js";
 import { requireStoreAccess } from "@/lib/store-access.js";
@@ -139,6 +140,7 @@ async function escalateSpeedPageIssueHandler(
 
   const noteResult: PostNoteResult = await tryPostNoteWithScoring({
     hintedSessionId: input.crisp_session_id,
+    dedupKey: makeDedupKey("escalate_speed_page_issue", editorLink),
     fields: {
       issueDescription: issueDescriptionEn,
       editorLink,
