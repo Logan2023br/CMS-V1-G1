@@ -15,6 +15,8 @@ import {
   translateIssueToEnglish,
   tryPostNoteWithScoring,
   makeDedupKey,
+  urlAppearsInMessages,
+  fetchCustomerTexts,
   type PostNoteResult,
 } from "@/lib/escalation-shared.js";
 import { requireStoreAccess } from "@/lib/store-access.js";
@@ -73,16 +75,20 @@ type AccessChecker = typeof requireStoreAccess;
 
 async function escalateSectionIssueHandler(
   input: EscalateSectionInput,
-  accessChecker: AccessChecker = requireStoreAccess
+  accessChecker: AccessChecker = requireStoreAccess,
+  textsFetcher: (sessionId: string) => Promise<string[]> = fetchCustomerTexts
 ): Promise<EscalateSectionOutput> {
 
   // Section/page render issues require TS to debug the live editor.
   // Surface access requirement before collecting other info.
+  const customerTexts = await textsFetcher(input.crisp_session_id ?? "");
+  const homepageProvidedByCustomer = urlAppearsInMessages(input.customer_homepage_url, customerTexts);
+
   const access = await accessChecker(
     input.crisp_session_id ?? "",
     input.customer_last_message_text,
     input.customer_homepage_url,
-    input.homepage_provided_by_customer
+    homepageProvidedByCustomer
   );
   if (!access.ready) {
     return {
@@ -110,7 +116,7 @@ async function escalateSectionIssueHandler(
   }
 
   const missing: MissingField[] = [];
-  if (!input.editor_link || looksLikePlaceholder(input.editor_link)) {
+  if (!input.editor_link || looksLikePlaceholder(input.editor_link) || !urlAppearsInMessages(input.editor_link, customerTexts)) {
     missing.push("editor_link");
   }
   if (input.user_consented_to_publish !== true) {

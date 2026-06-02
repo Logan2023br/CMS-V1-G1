@@ -13,6 +13,8 @@ import {
   translateIssueToEnglish,
   tryPostNoteWithScoring,
   makeDedupKey,
+  urlAppearsInMessages,
+  fetchCustomerTexts,
   type PostNoteResult,
 } from "@/lib/escalation-shared.js";
 import { requireStoreAccess } from "@/lib/store-access.js";
@@ -63,16 +65,20 @@ type AccessChecker = typeof requireStoreAccess;
 
 async function escalatePageBrokenIssueHandler(
   input: EscalatePageBrokenInput,
-  accessChecker: AccessChecker = requireStoreAccess
+  accessChecker: AccessChecker = requireStoreAccess,
+  textsFetcher: (sessionId: string) => Promise<string[]> = fetchCustomerTexts
 ): Promise<EscalatePageBrokenOutput> {
 
   // Page-broken issues always require TS to debug the live store. Surface
   // access requirement before collecting other info.
+  const customerTexts = await textsFetcher(input.crisp_session_id ?? "");
+  const homepageProvidedByCustomer = urlAppearsInMessages(input.customer_homepage_url, customerTexts);
+
   const access = await accessChecker(
     input.crisp_session_id ?? "",
     input.customer_last_message_text,
     input.customer_homepage_url,
-    input.homepage_provided_by_customer
+    homepageProvidedByCustomer
   );
   if (!access.ready) {
     return {
@@ -99,7 +105,7 @@ async function escalatePageBrokenIssueHandler(
     } as EscalatePageBrokenOutput;
   }
 
-  const validEditors = filterValidUrls(input.editor_links);
+  const validEditors = filterValidUrls(input.editor_links).filter((e) => urlAppearsInMessages(e, customerTexts));
 
   const missing: MissingField[] = [];
   if (validEditors.length === 0) missing.push("editor_links");
