@@ -6,8 +6,6 @@ import {
   formatReferenceMedia,
   editorPageId,
   makeDedupKey,
-  buildDedupMarker,
-  notesContainMarker,
   urlAppearsInMessages,
 } from "./escalation-shared.ts";
 
@@ -155,15 +153,6 @@ test("editorPageId: no id => trimmed link", () => {
 });
 test("makeDedupKey: tool + page id", () => {
   assert.equal(makeDedupKey("escalate_section_issue", "https://x/editor?id=abc"), "escalate_section_issue|abc");
-});
-test("buildDedupMarker: wraps key", () => {
-  assert.equal(buildDedupMarker("escalate_section_issue|abc"), "[ref:escalate_section_issue|abc]");
-});
-test("notesContainMarker: true when present, ignores non-string", () => {
-  const marker = "[ref:escalate_section_issue|abc]";
-  assert.equal(notesContainMarker([{ content: "Issue: x\n[ref:escalate_section_issue|abc]" }], marker), true);
-  assert.equal(notesContainMarker([{ content: "other note" }, { content: 5 as unknown as string }], marker), false);
-  assert.equal(notesContainMarker([], marker), false);
 });
 
 test("urlAppearsInMessages: matches ignoring trailing slash + case", () => {

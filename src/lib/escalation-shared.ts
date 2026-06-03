@@ -3,6 +3,8 @@ import {
   postCrispPrivateNote,
   postCrispText,
   fetchConversationMessages,
+  fetchConversationMeta,
+  patchConversationData,
 } from "@/lib/crisp.js";
 import { callClaude, generateCustomerReply } from "@/lib/anthropic.js";
 
@@ -25,17 +27,19 @@ function makeDedupKey(toolName: string, editorLink: string): string {
   return `${toolName}|${editorPageId(editorLink)}`;
 }
 
-function buildDedupMarker(dedupKey: string): string {
-  return `[ref:${dedupKey}]`;
+// Dedup state lives in the conversation custom data (meta.data.data), NOT in the
+// visible note. escalated_refs is a newline-joined list of dedup keys.
+function readConversationData(
+  meta: { data?: { data?: unknown } } | undefined
+): Record<string, unknown> {
+  const d = meta?.data?.data;
+  return d && typeof d === "object" ? (d as Record<string, unknown>) : {};
 }
 
-function notesContainMarker(
-  messages: { content?: unknown }[],
-  marker: string
-): boolean {
-  return messages.some(
-    (m) => typeof m.content === "string" && m.content.includes(marker)
-  );
+function readEscalatedRefs(data: Record<string, unknown>): string[] {
+  const v = data.escalated_refs;
+  if (typeof v !== "string") return [];
+  return v.split("\n").map((s) => s.trim()).filter(Boolean);
 }
 
 /**************************************************************************
@@ -304,13 +308,16 @@ async function tryPostNoteWithScoring<TFields>(
       await postCrispText(hintedSessionId, waitMsg, creds);
     };
 
-    // Dedup: one note per (tool + editor page). If a prior note in this
-    // conversation already carries the same marker, skip posting. A failed
-    // read does NOT block escalation (better one extra note than a dropped one).
+    // Dedup: one note per (tool + editor page). The dedup state is stored in the
+    // conversation custom data (meta), NOT in the visible note. A failed read does
+    // NOT block escalation (better one extra note than a dropped one).
+    let currentData: Record<string, unknown> = {};
+    let refs: string[] = [];
     if (dedupKey) {
-      const marker = buildDedupMarker(dedupKey);
-      const existing = await fetchConversationMessages(hintedSessionId, creds);
-      if (!existing.error && notesContainMarker(existing.messages, marker)) {
+      const meta = await fetchConversationMeta(hintedSessionId, creds);
+      currentData = readConversationData(meta.meta);
+      refs = readEscalatedRefs(currentData);
+      if (refs.includes(dedupKey)) {
         await sendWaitMessage();
         return {
           posted: false,
@@ -320,11 +327,18 @@ async function tryPostNoteWithScoring<TFields>(
           noteContent,
         };
       }
-      noteContent = `${noteContent}\n${marker}`;
     }
 
     const r = await postCrispPrivateNote(hintedSessionId, noteContent, creds);
     if (r.ok) {
+      if (dedupKey) {
+        // Persist the dedup ref in meta (merge with existing data to preserve
+        // other keys like store_access). Best-effort; failure does not block.
+        await patchConversationData(hintedSessionId, creds, {
+          ...currentData,
+          escalated_refs: [...refs, dedupKey].join("\n"),
+        });
+      }
       await sendWaitMessage();
       return {
         posted: true,
@@ -372,8 +386,6 @@ export {
   tryPostNoteWithScoring,
   editorPageId,
   makeDedupKey,
-  buildDedupMarker,
-  notesContainMarker,
   urlAppearsInMessages,
   fetchCustomerTexts,
   formatReferenceMedia,

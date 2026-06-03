@@ -245,10 +245,11 @@ async function fetchConversationMeta(
 // Persist store_access into the conversation's custom data (meta.data.data),
 // matching hasStoreAccess. Used to mark access as granted once the customer
 // confirms they accepted the collaborator request.
-async function setStoreAccessMeta(
+// Patch arbitrary custom-data keys into the conversation (meta.data.data).
+async function patchConversationData(
   sessionId: string,
   creds: CrispCreds,
-  value: string
+  data: Record<string, unknown>
 ): Promise<{ ok: boolean; error?: string }> {
   const url = `https://api.crisp.chat/v1/website/${creds.websiteId}/conversation/${sessionId}/meta`;
   try {
@@ -259,7 +260,7 @@ async function setStoreAccessMeta(
         "Authorization": buildAuthHeader(creds),
         "X-Crisp-Tier": "plugin",
       },
-      body: JSON.stringify({ data: { store_access: value } }),
+      body: JSON.stringify({ data }),
     });
     if (!response.ok) {
       const responseBody = await response.text();
@@ -270,6 +271,14 @@ async function setStoreAccessMeta(
     const message = err instanceof Error ? err.message : String(err);
     return { ok: false, error: `Network/exception: ${message}` };
   }
+}
+
+async function setStoreAccessMeta(
+  sessionId: string,
+  creds: CrispCreds,
+  value: string
+): Promise<{ ok: boolean; error?: string }> {
+  return patchConversationData(sessionId, creds, { store_access: value });
 }
 
 /**************************************************************************
@@ -285,6 +294,7 @@ export {
   fetchConversationMessages,
   fetchConversationMeta,
   setStoreAccessMeta,
+  patchConversationData,
   verifyHmacSignature,
   type CrispCreds,
   type NoteUser,
