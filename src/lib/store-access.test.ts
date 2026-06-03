@@ -67,10 +67,10 @@ test("AT_LOGAN_NOTE_CONTENT mentions Logan and the standard permissions list", (
   assert.match(AT_LOGAN_NOTE_CONTENT, /Manage and install apps and channels/);
 });
 
-test("ENGLISH_ACCESS_INSTRUCTIONS contains the Drive screenshot link", () => {
+test("ENGLISH_ACCESS_INSTRUCTIONS contains the screenshot link", () => {
   assert.match(
     ENGLISH_ACCESS_INSTRUCTIONS,
-    /https:\/\/drive\.google\.com\/file\/d\/1dZijbCDVp_F57MG3RArK2-DaItN84hEF\/view/
+    /https:\/\/prnt\.sc\/2064S7B2T0Rv/
   );
 });
 

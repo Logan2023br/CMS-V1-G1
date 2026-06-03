@@ -71,7 +71,7 @@ const AT_LOGAN_NOTE_CONTENT =
 const ENGLISH_ACCESS_INSTRUCTIONS =
   "I need to access your store administration to take a look and just sent a collaborator access request. Minimum permissions are requested. Just enough for us to examine the issue.\n\n" +
   "If you are ok with that, please visit your Shopify Dashboard => Check the notification, and accept the request.\n" +
-  "You will see our request like this: https://drive.google.com/file/d/1dZijbCDVp_F57MG3RArK2-DaItN84hEF/view\n\n" +
+  "You will see our request like this: https://prnt.sc/2064S7B2T0Rv\n\n" +
   "Once you have accepted the request, please leave a message here to let me know and I will assist you right away!";
 
 /**************************************************************************
