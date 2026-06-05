@@ -9,7 +9,7 @@ import { stripSlackBridgePrefix } from "@/lib/anthropic.js";
 //   "Slack: https://workspace.slack.com/archives/C0123/p1780629232311489"
 // The 16 digits after "p" are <10-digit seconds><6-digit micros> → thread_ts.
 const SLACK_LINK_RE =
-  /https?:\/\/[a-z0-9.\-]+\.slack\.com\/archives\/([A-Z0-9]+)\/p(\d{10})(\d{6})\b/;
+  /https?:\/\/[a-z0-9.-]+\.slack\.com\/archives\/([A-Z0-9]+)\/p(\d{10})(\d{6})\b/;
 
 function parseSlackThreadLink(
   content: string
