@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildAdditionalRequestText } from "./slack.ts";
+import { buildAdditionalRequestText, postToThread, readSlackToken } from "./slack.ts";
 
 test("buildAdditionalRequestText: mentions the TS and leads with the fixed sentence", () => {
   const text = buildAdditionalRequestText("U069AGKJH0C", "Customer also wants a sticky header.");
@@ -9,8 +9,6 @@ test("buildAdditionalRequestText: mentions the TS and leads with the fixed sente
     "<@U069AGKJH0C>\nThe customer wants to ask more questions: Customer also wants a sticky header."
   );
 });
-
-import { postToThread } from "./slack.ts";
 
 function fakeFetch(response: { status?: number; json?: unknown; text?: string }) {
   return async () =>
@@ -67,4 +65,22 @@ test("postToThread: HTTP error → ok:false", async () => {
   );
   assert.equal(res.ok, false);
   assert.match(res.error ?? "", /500/);
+});
+
+test("postToThread: network exception → ok:false", async () => {
+  const throwingFetch = async () => { throw new Error("ECONNREFUSED"); };
+  const res = await postToThread(
+    { channel: "C1", threadTs: "1.2", text: "x" },
+    "xoxb-token",
+    throwingFetch as unknown as typeof fetch
+  );
+  assert.equal(res.ok, false);
+  assert.match(res.error ?? "", /ECONNREFUSED/);
+});
+
+test("readSlackToken: returns null when env var absent", () => {
+  const saved = process.env.SLACK_BOT_TOKEN;
+  delete process.env.SLACK_BOT_TOKEN;
+  assert.equal(readSlackToken(), null);
+  if (saved !== undefined) process.env.SLACK_BOT_TOKEN = saved;
 });

@@ -30,7 +30,7 @@ async function postToThread(
     const response = await fetchImpl("https://slack.com/api/chat.postMessage", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json; charset=utf-8",
+        "Content-Type": "application/json",
         "Authorization": `Bearer ${token}`,
       },
       body: JSON.stringify({
