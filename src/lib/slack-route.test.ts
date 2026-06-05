@@ -14,3 +14,28 @@ test("parseSlackThreadLink: extracts channel and thread_ts from a permalink", ()
 test("parseSlackThreadLink: returns null when there is no Slack link", () => {
   assert.equal(parseSlackThreadLink("Logan start"), null);
 });
+
+import { parseStartNote } from "./slack-route.ts";
+
+test("parseStartNote: 'Logan start' → Logan's member id", () => {
+  assert.deepEqual(parseStartNote("Logan start"), {
+    name: "logan",
+    memberId: "U069AGKJH0C",
+  });
+});
+
+test("parseStartNote: case-insensitive and ignores Slack bridge prefix", () => {
+  const content = "[Hew TS](https://bravebits.slack.com/team/U07M3A6Q57Y): HEW START";
+  assert.deepEqual(parseStartNote(content), {
+    name: "hew",
+    memberId: "U07M3A6Q57Y",
+  });
+});
+
+test("parseStartNote: note without 'start' → null", () => {
+  assert.equal(parseStartNote("Logan is looking into this"), null);
+});
+
+test("parseStartNote: unknown name with 'start' → null", () => {
+  assert.equal(parseStartNote("Bob start"), null);
+});

@@ -2,6 +2,8 @@
  * SLACK ROUTE — derive {channel, thread_ts, member_id} from Crisp notes
  ***************************************************************************/
 
+import { stripSlackBridgePrefix } from "@/lib/anthropic.js";
+
 // Crisp's Slack integration auto-posts a note containing the permalink of the
 // conversation's mirror thread, e.g.
 //   "Slack: https://workspace.slack.com/archives/C0123/p1780629232311489"
@@ -17,4 +19,29 @@ function parseSlackThreadLink(
   return { channel: m[1], threadTs: `${m[2]}.${m[3]}` };
 }
 
-export { parseSlackThreadLink };
+// Lower-cased TS first name → Slack member ID. Extend as the team grows.
+const TS_SLACK_IDS: Record<string, string> = {
+  logan: "U069AGKJH0C",
+  hew: "U07M3A6Q57Y",
+  bevis: "U08FH57615F",
+  alfie: "U07P8DN757X",
+  max: "U014K1NJFB3",
+  aasim: "U03PF8LDR1Q",
+};
+
+// A TS signals they took the case with a note like "Logan start". We require
+// both the word "start" and a known TS name (the name carries the member ID).
+function parseStartNote(
+  content: string
+): { name: string; memberId: string } | null {
+  const cleaned = stripSlackBridgePrefix(content).trim().toLowerCase();
+  if (!/\bstart\b/.test(cleaned)) return null;
+  for (const name of Object.keys(TS_SLACK_IDS)) {
+    if (new RegExp(`\\b${name}\\b`).test(cleaned)) {
+      return { name, memberId: TS_SLACK_IDS[name] };
+    }
+  }
+  return null;
+}
+
+export { parseSlackThreadLink, parseStartNote, TS_SLACK_IDS };
