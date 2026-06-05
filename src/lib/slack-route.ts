@@ -44,4 +44,40 @@ function parseStartNote(
   return null;
 }
 
-export { parseSlackThreadLink, parseStartNote, TS_SLACK_IDS };
+import type { CrispMessage } from "@/lib/crisp.js";
+
+interface SlackRoute {
+  channel: string;
+  threadTs: string;
+  memberId: string | null; // null until a "<Name> start" note exists
+  name: string | null;
+}
+
+// Scan all notes (oldest → newest) keeping the LATEST link note and the LATEST
+// start note. Returns null when no Slack-thread link note exists yet.
+function resolveSlackRoute(messages: CrispMessage[]): SlackRoute | null {
+  const notes = messages
+    .filter((m) => m.type === "note" && typeof m.content === "string")
+    .sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
+
+  let link: { channel: string; threadTs: string } | null = null;
+  let start: { name: string; memberId: string } | null = null;
+
+  for (const n of notes) {
+    const content = n.content as string;
+    const l = parseSlackThreadLink(content);
+    if (l) link = l;
+    const s = parseStartNote(content);
+    if (s) start = s;
+  }
+
+  if (!link) return null;
+  return {
+    channel: link.channel,
+    threadTs: link.threadTs,
+    memberId: start?.memberId ?? null,
+    name: start?.name ?? null,
+  };
+}
+
+export { parseSlackThreadLink, parseStartNote, TS_SLACK_IDS, resolveSlackRoute, type SlackRoute };
