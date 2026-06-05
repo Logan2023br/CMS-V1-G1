@@ -7,7 +7,14 @@
  ***************************************************************************/
 
 import { resolveSlackRoute, type SlackRoute } from "@/lib/slack-route.js";
-import { buildAdditionalRequestText } from "@/lib/slack.js";
+import { buildAdditionalRequestText, postToThread } from "@/lib/slack.js";
+import {
+  fetchConversationMessages,
+  fetchConversationMeta,
+  patchConversationData,
+  postCrispPrivateNote,
+  type CrispCreds,
+} from "@/lib/crisp.js";
 import type { CrispMessage } from "@/lib/crisp.js";
 
 interface RelayDeps {
@@ -70,4 +77,46 @@ async function relayAdditionalRequest(
   return { posted: true };
 }
 
-export { relayAdditionalRequest, type RelayDeps, type RelayResult };
+const PENDING_KEY = "additional_request_pending";
+const POSTED_KEY = "additional_request_posted";
+
+// Wire the orchestrator to the real Crisp + Slack clients. MCP tools call
+// relayAdditionalRequest(sessionId, summary, buildRelayDeps(creds, token)).
+function buildRelayDeps(creds: CrispCreds, token: string): RelayDeps {
+  return {
+    fetchMessages: async (sessionId) =>
+      (await fetchConversationMessages(sessionId, creds)).messages,
+
+    fetchState: async (sessionId) => {
+      const { meta } = await fetchConversationMeta(sessionId, creds);
+      const data = meta?.data?.data ?? {};
+      const pending = typeof data[PENDING_KEY] === "string" ? (data[PENDING_KEY] as string) : null;
+      const posted = typeof data[POSTED_KEY] === "string" ? (data[POSTED_KEY] as string) : null;
+      return { pending, posted };
+    },
+
+    savePending: async (sessionId, summary) => {
+      await patchConversationData(sessionId, creds, { [PENDING_KEY]: summary });
+    },
+
+    markPosted: async (sessionId, summary) => {
+      await patchConversationData(sessionId, creds, {
+        [POSTED_KEY]: summary,
+        [PENDING_KEY]: "",
+      });
+    },
+
+    post: async (route, text) =>
+      postToThread({ channel: route.channel, threadTs: route.threadTs, text }, token),
+
+    warnNoThread: async (sessionId) => {
+      await postCrispPrivateNote(
+        sessionId,
+        "Hugo: customer has a new request but no Slack thread link note was found yet — cannot relay to TS.",
+        creds
+      );
+    },
+  };
+}
+
+export { relayAdditionalRequest, buildRelayDeps, type RelayDeps, type RelayResult };

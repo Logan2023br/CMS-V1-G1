@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { relayAdditionalRequest, type RelayDeps } from "./relay-additional-request.ts";
+import { relayAdditionalRequest, buildRelayDeps, type RelayDeps } from "./relay-additional-request.ts";
 import type { CrispMessage } from "./crisp.ts";
 
 const LINK = "Slack: https://bravebits.slack.com/archives/C010M60AV8C/p1780629232311489";
@@ -119,4 +119,14 @@ test("relay: post failure → keeps pending, reason post_failed", async () => {
   assert.equal(res.posted, false);
   assert.equal((res as { reason: string }).reason, "post_failed");
   assert.equal(pending.value, "Wants X.");
+});
+
+test("buildRelayDeps: returns a deps object with all required functions", () => {
+  const deps = buildRelayDeps(
+    { websiteId: "w", identifier: "i", key: "k" },
+    "xoxb-token"
+  );
+  for (const fn of ["fetchMessages", "fetchState", "savePending", "markPosted", "post", "warnNoThread"]) {
+    assert.equal(typeof (deps as unknown as Record<string, unknown>)[fn], "function");
+  }
 });
