@@ -3,6 +3,7 @@
  ***************************************************************************/
 
 import { stripSlackBridgePrefix } from "@/lib/anthropic.js";
+import type { CrispMessage } from "@/lib/crisp.js";
 
 // Crisp's Slack integration auto-posts a note containing the permalink of the
 // conversation's mirror thread, e.g.
@@ -43,8 +44,6 @@ function parseStartNote(
   }
   return null;
 }
-
-import type { CrispMessage } from "@/lib/crisp.js";
 
 interface SlackRoute {
   channel: string;

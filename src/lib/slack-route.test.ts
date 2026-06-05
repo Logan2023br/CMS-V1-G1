@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSlackThreadLink } from "./slack-route.ts";
+import { parseSlackThreadLink, parseStartNote, resolveSlackRoute } from "./slack-route.ts";
 
 test("parseSlackThreadLink: extracts channel and thread_ts from a permalink", () => {
   const content =
@@ -15,7 +15,13 @@ test("parseSlackThreadLink: returns null when there is no Slack link", () => {
   assert.equal(parseSlackThreadLink("Logan start"), null);
 });
 
-import { parseStartNote } from "./slack-route.ts";
+test("parseSlackThreadLink: handles query string after permalink", () => {
+  const content = "Slack: https://bravebits.slack.com/archives/C010M60AV8C/p1780629232311489?thread_ts=foo";
+  assert.deepEqual(parseSlackThreadLink(content), {
+    channel: "C010M60AV8C",
+    threadTs: "1780629232.311489",
+  });
+});
 
 test("parseStartNote: 'Logan start' → Logan's member id", () => {
   assert.deepEqual(parseStartNote("Logan start"), {
@@ -39,8 +45,6 @@ test("parseStartNote: note without 'start' → null", () => {
 test("parseStartNote: unknown name with 'start' → null", () => {
   assert.equal(parseStartNote("Bob start"), null);
 });
-
-import { resolveSlackRoute } from "./slack-route.ts";
 
 const linkNote = (ts: number) => ({
   type: "note",
@@ -86,4 +90,8 @@ test("resolveSlackRoute: ignores non-note messages", () => {
     linkNote(1000),
   ]);
   assert.equal(route?.memberId, null);
+});
+
+test("resolveSlackRoute: empty message array → null", () => {
+  assert.equal(resolveSlackRoute([]), null);
 });
