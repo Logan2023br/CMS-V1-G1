@@ -14,8 +14,8 @@ import {
   patchConversationData,
   postCrispPrivateNote,
   type CrispCreds,
+  type CrispMessage,
 } from "@/lib/crisp.js";
-import type { CrispMessage } from "@/lib/crisp.js";
 
 interface RelayDeps {
   fetchMessages: (sessionId: string) => Promise<CrispMessage[]>;
@@ -52,8 +52,10 @@ async function relayAdditionalRequest(
   if (!effective) return { posted: false, reason: "nothing_pending" };
 
   if (!route) {
-    await deps.warnNoThread(sessionId);
-    if (summaryEn) await deps.savePending(sessionId, effective);
+    if (summaryEn) {
+      await deps.warnNoThread(sessionId);
+      await deps.savePending(sessionId, effective);
+    }
     return { posted: false, reason: "no_slack_thread" };
   }
 
@@ -90,8 +92,10 @@ function buildRelayDeps(creds: CrispCreds, token: string): RelayDeps {
     fetchState: async (sessionId) => {
       const { meta } = await fetchConversationMeta(sessionId, creds);
       const data = meta?.data?.data ?? {};
-      const pending = typeof data[PENDING_KEY] === "string" ? (data[PENDING_KEY] as string) : null;
-      const posted = typeof data[POSTED_KEY] === "string" ? (data[POSTED_KEY] as string) : null;
+      const rawPending = data[PENDING_KEY];
+      const rawPosted = data[POSTED_KEY];
+      const pending = typeof rawPending === "string" ? rawPending : null;
+      const posted = typeof rawPosted === "string" ? rawPosted : null;
       return { pending, posted };
     },
 
@@ -100,6 +104,8 @@ function buildRelayDeps(creds: CrispCreds, token: string): RelayDeps {
     },
 
     markPosted: async (sessionId, summary) => {
+      // A failed patch here loses the dedup marker, so a retry could post again.
+      // Accepted for now (internal team-facing); a future version could surface the error.
       await patchConversationData(sessionId, creds, {
         [POSTED_KEY]: summary,
         [PENDING_KEY]: "",

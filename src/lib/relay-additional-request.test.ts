@@ -121,6 +121,21 @@ test("relay: post failure → keeps pending, reason post_failed", async () => {
   assert.equal(pending.value, "Wants X.");
 });
 
+test("relay: flush (null summary) with no Slack thread note → no_slack_thread, no warn", async () => {
+  let warned = false;
+  const { deps } = makeDeps({
+    messages: [{ type: "note", timestamp: 1, content: "Logan start" }],
+    fetchState: async () => ({ pending: "Earlier pending request.", posted: null }),
+    warnNoThread: async () => {
+      warned = true;
+    },
+  });
+  const res = await relayAdditionalRequest("sess", null, deps);
+  assert.equal(res.posted, false);
+  assert.equal((res as { reason: string }).reason, "no_slack_thread");
+  assert.equal(warned, false);
+});
+
 test("buildRelayDeps: returns a deps object with all required functions", () => {
   const deps = buildRelayDeps(
     { websiteId: "w", identifier: "i", key: "k" },
