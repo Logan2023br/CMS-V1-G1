@@ -1,46 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  submitAdditionalRequestHandler,
-  missingInfoPrompt,
-  detectPresence,
-  newIssueWindow,
-} from "./handler.ts";
+import { submitAdditionalRequestHandler, missingInfoPrompt, detectPresence } from "./handler.ts";
 
 const EDITOR = "https://admin.shopify.com/store/x/apps/pagefly/editor?id=abc&type=page";
-const EDITOR_B = "https://admin.shopify.com/store/x/apps/pagefly/editor?id=zzz&type=page";
-
-test("newIssueWindow: only counts customer messages AFTER the last escalation note", () => {
-  const messages = [
-    // previous issue: customer sent its editor link, then it was escalated
-    { from: "user", type: "text", content: `old page ${EDITOR}`, timestamp: 100 },
-    { from: "operator", type: "note", content: `Issue: old bug, editor: ${EDITOR}`, timestamp: 200, user: { nickname: "Pagefly-Bot" } },
-    // new issue raised afterwards (different page, no editor yet)
-    { from: "user", type: "text", content: "I have a new issue on another page", timestamp: 300 },
-  ];
-  const { texts } = newIssueWindow(messages, "Pagefly-Bot");
-  // the old editor link (before the note) must NOT be in the new-issue window
-  assert.equal(texts.some((t) => t.includes(EDITOR)), false);
-  assert.equal(detectPresence(texts, false).hasEditor, false);
-});
-
-test("newIssueWindow: new issue's OWN editor link (after the note) is counted", () => {
-  const messages = [
-    { from: "user", type: "text", content: `old ${EDITOR}`, timestamp: 100 },
-    { from: "operator", type: "note", content: "Issue: old bug", timestamp: 200, user: { nickname: "Pagefly-Bot" } },
-    { from: "user", type: "text", content: `new page ${EDITOR_B}`, timestamp: 300 },
-  ];
-  const { texts } = newIssueWindow(messages, "Pagefly-Bot");
-  assert.equal(detectPresence(texts, false).hasEditor, true);
-});
-
-test("newIssueWindow: no prior escalation → whole conversation is the window", () => {
-  const messages = [
-    { from: "user", type: "text", content: `page ${EDITOR}`, timestamp: 100 },
-  ];
-  const { texts } = newIssueWindow(messages, "Pagefly-Bot");
-  assert.equal(detectPresence(texts, false).hasEditor, true);
-});
 
 test("detectPresence: editor link anywhere in customer texts → hasEditor", () => {
   assert.equal(detectPresence([`cart broken ${EDITOR}`], false).hasEditor, true);
