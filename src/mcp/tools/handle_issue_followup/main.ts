@@ -27,10 +27,13 @@ function registerHandleIssueFollowupTool(server: McpServer): void {
         Call this when the customer messages again about an issue that was ALREADY
         escalated/handled (it is being worked on, or was marked fixed). Use it when they
         are: asking for a progress update; reporting it is still not fixed / needs more on
-        the SAME issue; OR just acknowledging / thanking ("ok", "thanks") while an escalated
-        issue is still open. For the acknowledgement case it returns a reply that thanks the
-        customer and NAMES the in-progress issue(s) so you do NOT generate your own closing /
-        end-conversation message — relay it verbatim.
+        the SAME issue; confirming it now WORKS / is fixed ("it works now, thanks", "all good
+        now"); OR just acknowledging / thanking ("ok", "thanks") while an escalated issue is
+        still open. For the acknowledgement case it returns a reply that thanks the customer
+        and NAMES the in-progress issue(s) so you do NOT generate your own closing /
+        end-conversation message — relay it verbatim. When the customer confirms EVERYTHING
+        is fixed, it returns a positive closing message instead; if they confirm one part but
+        say another is still broken, it treats that as not-fixed (no close).
 
         Do NOT use this for a brand-new, different issue — that is submit_additional_request
         (issue still open) or the matching escalate_* tool (first/fresh issue). This tool is
@@ -41,8 +44,9 @@ function registerHandleIssueFollowupTool(server: McpServer): void {
             regular TS ticket, the customer's intent (progress vs not-fixed), how urgent/angry
             they are, and whether the TS shift has changed since the issue was last handled.
           • Then it routes: buy-time reassurance, hand off to a human, relay to the TS still
-            on shift, or post a fresh note for the current shift's TS — and returns the exact
-            customer message in next_step_for_user.
+            on shift, post a fresh note for the current shift's TS, or — when the customer
+            confirms ALL issues are fixed — a positive close (pings no one) — and returns the
+            exact customer message in next_step_for_user.
 
         BEFORE CALLING: do NOT call this for a bare acknowledgement ("ok", "thanks") or a
         vague "I need more help" — first ASK the customer what they need / what is still

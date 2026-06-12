@@ -103,6 +103,8 @@ test("parseClassifyResponse: DEV_TEAM token => dev_team", () => {
 test("parseFollowupKindResponse: tokens map correctly", () => {
   assert.equal(parseFollowupKindResponse("PROGRESS"), "progress");
   assert.equal(parseFollowupKindResponse("NOT_FIXED"), "not_fixed");
+  assert.equal(parseFollowupKindResponse("RESOLVED"), "resolved");
+  assert.equal(parseFollowupKindResponse("ACKNOWLEDGEMENT"), "acknowledgement");
   assert.equal(parseFollowupKindResponse("OTHER"), "other");
   assert.equal(parseFollowupKindResponse("anything else"), "other");
 });

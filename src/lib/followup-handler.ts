@@ -47,6 +47,8 @@ interface FollowupDeps {
   reassureMessage: () => Promise<string>;
   // Customer-facing "thanks, still working on <open issues>" reply.
   ackReply: (openIssues: string[]) => Promise<string>;
+  // Customer-facing positive close once ALL issues are confirmed fixed.
+  closeReply: () => Promise<string>;
 }
 
 interface FollowupResult {
@@ -84,6 +86,10 @@ async function handleIssueFollowup(
   });
 
   switch (action) {
+    case "close_resolved":
+      // Customer confirmed ALL issues are fixed → close positively, ping no one.
+      return { action, next_step_for_user: await deps.closeReply() };
+
     case "buy_time":
       return { action, next_step_for_user: await deps.buyTimeMessage() };
 
@@ -204,6 +210,12 @@ function buildFollowupDeps(creds: CrispCreds, token: string): FollowupDeps {
       const tail = openIssues.length > 1 ? "issues" : "issue";
       return `Thanks! 😊 We're still working on the ${list} ${tail} for you — I'll update you right here as soon as it's done.`;
     },
+
+    // All issues confirmed fixed → warm close (translated to the customer's
+    // language by Hugo when it relays). No ping, no relay.
+    closeReply: async () =>
+      "That's great to hear — everything's fixed now! 🎉 Glad it all worked out. " +
+      "Feel free to reach out anytime if you need anything else. Have a great day! 😊",
 
     transferLine: () => TRANSFER_LINE,
 

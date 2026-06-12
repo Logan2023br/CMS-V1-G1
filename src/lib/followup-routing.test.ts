@@ -48,6 +48,17 @@ test("TS + progress => buy_time (status question never pings TS)", () => {
   );
 });
 
+test("resolved => close_resolved (regardless of dev/TS/shift/urgency)", () => {
+  assert.equal(
+    decideFollowupAction({ isDev: false, kind: "resolved", urgent: false, shiftChanged: false }),
+    "close_resolved"
+  );
+  assert.equal(
+    decideFollowupAction({ isDev: true, kind: "resolved", urgent: true, shiftChanged: true }),
+    "close_resolved"
+  );
+});
+
 test("other kind => defer to existing flows", () => {
   assert.equal(
     decideFollowupAction({ isDev: true, kind: "other", urgent: true, shiftChanged: true }),

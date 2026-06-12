@@ -70,6 +70,7 @@ function makeDeps(
     },
     reassureMessage: async () => "REASSURE_MSG",
     ackReply: async (issues: string[]) => `ACK:${issues.join("|")}`,
+    closeReply: async () => "CLOSE_RESOLVED_MSG",
   };
   return { deps, calls };
 }
@@ -132,6 +133,20 @@ test("ack: acknowledgement with NO open issue → defer (let Hugo wrap up)", asy
   const out = await handleIssueFollowup("s", "thanks", deps);
   assert.equal(out.action, "defer");
   assert.equal(out.next_step_for_user, "");
+});
+
+test("close_resolved: customer confirms ALL fixed → positive close, no ping", async () => {
+  const { deps, calls } = makeDeps({
+    isDev: false,
+    kind: "resolved",
+    urgent: false,
+    shiftChanged: false,
+    openIssues: ["add to cart not updating"],
+  });
+  const out = await handleIssueFollowup("s", "it works now, thanks!", deps);
+  assert.equal(out.action, "close_resolved");
+  assert.equal(out.next_step_for_user, "CLOSE_RESOLVED_MSG");
+  assert.equal(calls.relaySame.length + calls.noteForTeam.length, 0);
 });
 
 test("defer: other kind → no action, empty next step", async () => {

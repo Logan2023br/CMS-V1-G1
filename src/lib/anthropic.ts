@@ -264,17 +264,33 @@ const FOLLOWUP_KIND_SYSTEM_PROMPT =
   `- NOT_FIXED: reporting it is STILL broken / not fixed / needs more help / a ` +
   `re-fix (e.g. "still not working", "you said fixed but it isn't", "I checked, ` +
   `still broken", "I need one more thing on this").\n` +
-  `- ACKNOWLEDGEMENT: a bare thanks / acknowledgement with NO new content ("ok", ` +
-  `"thanks", "got it", "ok thank you", "okay great").\n` +
+  `- RESOLVED: the customer confirms the problem is now FIXED / working — and ALL ` +
+  `of the issues they reported are resolved with nothing still pending (e.g. ` +
+  `"it works now, thank you so much", "perfect, all fixed now", "great, everything ` +
+  `is good now").\n` +
+  `- ACKNOWLEDGEMENT: a bare thanks / acknowledgement with NO new content and NO ` +
+  `confirmation that the fix worked ("ok", "thanks", "got it", "ok thank you", ` +
+  `"okay great") while the issue is still being worked on.\n` +
   `- OTHER: none of the above — small talk or a brand-new unrelated request.\n\n` +
+  `CRITICAL — RESOLVED means EVERYTHING is fixed. If the customer confirms one part ` +
+  `works but reports ANOTHER part is still broken / not fixed / needs more help ` +
+  `(e.g. "issue 1 is good but issue 2 still not fixed", "this works now but the ` +
+  `other thing doesn't"), that is NOT_FIXED, never RESOLVED. Only choose RESOLVED ` +
+  `when there is nothing left unresolved.\n\n` +
   `Base your decision MAINLY on the customer's LATEST (most recent) message — earlier ` +
-  `messages are only context. A short acknowledgement like "ok"/"thanks" is ` +
-  `ACKNOWLEDGEMENT, NOT not_fixed, even if an earlier message described a problem.\n\n` +
+  `messages are only context. A short acknowledgement like "ok"/"thanks" with no ` +
+  `confirmation that it works is ACKNOWLEDGEMENT, NOT not_fixed and NOT resolved, ` +
+  `even if an earlier message described a problem.\n\n` +
   `Judge by the MEANING and INTENT in ANY language and wording — examples are ` +
   `illustrative ONLY; do NOT match specific keywords.\n\n` +
-  `Output ONLY one token: PROGRESS, NOT_FIXED, ACKNOWLEDGEMENT, or OTHER.`;
+  `Output ONLY one token: PROGRESS, NOT_FIXED, RESOLVED, ACKNOWLEDGEMENT, or OTHER.`;
 
-type FollowupKindToken = "progress" | "not_fixed" | "acknowledgement" | "other";
+type FollowupKindToken =
+  | "progress"
+  | "not_fixed"
+  | "resolved"
+  | "acknowledgement"
+  | "other";
 
 function buildCustomerMessagesBlock(customerMessages: string[]): string {
   const lines = customerMessages.length === 0
@@ -287,6 +303,7 @@ function parseFollowupKindResponse(rawText: string): FollowupKindToken {
   const t = rawText.trim().toUpperCase();
   if (t.startsWith("NOT_FIXED")) return "not_fixed";
   if (t.startsWith("PROGRESS")) return "progress";
+  if (t.startsWith("RESOLVED")) return "resolved";
   if (t.startsWith("ACKNOWLEDGEMENT")) return "acknowledgement";
   return "other";
 }
