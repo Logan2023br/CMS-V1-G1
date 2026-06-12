@@ -6,7 +6,7 @@
  * See docs/superpowers/specs/2026-06-11-issue-followup-routing-design.md
  ***************************************************************************/
 
-type FollowupKind = "progress" | "not_fixed" | "other";
+type FollowupKind = "progress" | "not_fixed" | "acknowledgement" | "other";
 
 type FollowupAction =
   | "buy_time" //       reassure the customer; do not ping anyone
@@ -14,6 +14,7 @@ type FollowupAction =
   | "relay_same" //     relay to the SAME TS still on shift (submit_additional_request)
   | "note_new_shift" // fresh note for the current shift's TS (TS ticket, shift changed)
   | "renote_dev" //     re-note a dev ticket with "fixed before, still broken" context
+  | "ack_open" //       acknowledgement while an issue is open — thank + name open issue(s)
   | "defer"; //         not a progress/not-fixed follow-up — let existing flows handle it
 
 interface DecideFollowupArgs {
@@ -26,8 +27,9 @@ interface DecideFollowupArgs {
 function decideFollowupAction(args: DecideFollowupArgs): FollowupAction {
   const { isDev, kind, urgent, shiftChanged } = args;
 
-  // Not a progress / not-fixed follow-up on an existing issue → existing rules.
-  if (kind === "other") return "defer";
+  // Acknowledgement is handled by the orchestrator (it needs the open-issue list);
+  // and "other" is not a follow-up on an existing issue → existing rules.
+  if (kind === "other" || kind === "acknowledgement") return "defer";
 
   if (isDev) {
     if (kind === "progress") {

@@ -53,7 +53,10 @@ test("computeShiftChanged: not enough reference → false", () => {
   assert.equal(computeShiftChanged([], SELF), false);
 });
 
-function makeDeps(ctx: FollowupContext) {
+function makeDeps(
+  partial: Omit<FollowupContext, "openIssues"> & { openIssues?: string[] }
+) {
+  const ctx: FollowupContext = { ...partial, openIssues: partial.openIssues ?? [] };
   const calls = { relaySame: [] as string[], noteForTeam: [] as string[] };
   const deps: FollowupDeps = {
     gatherContext: async () => ctx,
@@ -66,6 +69,7 @@ function makeDeps(ctx: FollowupContext) {
       calls.noteForTeam.push(summary);
     },
     reassureMessage: async () => "REASSURE_MSG",
+    ackReply: async (issues: string[]) => `ACK:${issues.join("|")}`,
   };
   return { deps, calls };
 }
@@ -107,6 +111,27 @@ test("renote_dev: dev not_fixed → note with dev-recheck prefix", async () => {
   const out = await handleIssueFollowup("s", "still broken", deps);
   assert.equal(out.action, "renote_dev");
   assert.equal(calls.noteForTeam[0], `${NOTE_PREFIX_DEV_RECHECK}still broken`);
+});
+
+test("ack_open: acknowledgement + open issues → MCP reply naming the issues", async () => {
+  const { deps, calls } = makeDeps({
+    isDev: false,
+    kind: "acknowledgement",
+    urgent: false,
+    shiftChanged: false,
+    openIssues: ["add to cart not updating", "page can't scroll"],
+  });
+  const out = await handleIssueFollowup("s", "thanks", deps);
+  assert.equal(out.action, "ack_open");
+  assert.equal(out.next_step_for_user, "ACK:add to cart not updating|page can't scroll");
+  assert.equal(calls.relaySame.length + calls.noteForTeam.length, 0);
+});
+
+test("ack: acknowledgement with NO open issue → defer (let Hugo wrap up)", async () => {
+  const { deps } = makeDeps({ isDev: false, kind: "acknowledgement", urgent: false, shiftChanged: false });
+  const out = await handleIssueFollowup("s", "thanks", deps);
+  assert.equal(out.action, "defer");
+  assert.equal(out.next_step_for_user, "");
 });
 
 test("defer: other kind → no action, empty next step", async () => {

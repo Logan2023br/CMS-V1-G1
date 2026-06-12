@@ -25,9 +25,12 @@ function registerHandleIssueFollowupTool(server: McpServer): void {
       title: "Route a customer's follow-up on an EXISTING issue (progress / not-fixed)",
       description: `
         Call this when the customer messages again about an issue that was ALREADY
-        escalated/handled (it is being worked on, or was marked fixed), and you cannot
-        safely answer from your own knowledge — i.e. they are EITHER asking for a
-        progress update OR reporting it is still not fixed / needs more on the SAME issue.
+        escalated/handled (it is being worked on, or was marked fixed). Use it when they
+        are: asking for a progress update; reporting it is still not fixed / needs more on
+        the SAME issue; OR just acknowledging / thanking ("ok", "thanks") while an escalated
+        issue is still open. For the acknowledgement case it returns a reply that thanks the
+        customer and NAMES the in-progress issue(s) so you do NOT generate your own closing /
+        end-conversation message — relay it verbatim.
 
         Do NOT use this for a brand-new, different issue — that is submit_additional_request
         (issue still open) or the matching escalate_* tool (first/fresh issue). This tool is

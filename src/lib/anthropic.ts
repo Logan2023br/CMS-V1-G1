@@ -264,16 +264,17 @@ const FOLLOWUP_KIND_SYSTEM_PROMPT =
   `- NOT_FIXED: reporting it is STILL broken / not fixed / needs more help / a ` +
   `re-fix (e.g. "still not working", "you said fixed but it isn't", "I checked, ` +
   `still broken", "I need one more thing on this").\n` +
-  `- OTHER: neither — small talk, a bare acknowledgement/thanks ("ok", "thanks", ` +
-  `"got it"), or a brand-new unrelated request.\n\n` +
+  `- ACKNOWLEDGEMENT: a bare thanks / acknowledgement with NO new content ("ok", ` +
+  `"thanks", "got it", "ok thank you", "okay great").\n` +
+  `- OTHER: none of the above — small talk or a brand-new unrelated request.\n\n` +
   `Base your decision MAINLY on the customer's LATEST (most recent) message — earlier ` +
-  `messages are only context. A short acknowledgement like "ok"/"thanks" is OTHER, ` +
-  `NOT not_fixed, even if an earlier message described a problem.\n\n` +
+  `messages are only context. A short acknowledgement like "ok"/"thanks" is ` +
+  `ACKNOWLEDGEMENT, NOT not_fixed, even if an earlier message described a problem.\n\n` +
   `Judge by the MEANING and INTENT in ANY language and wording — examples are ` +
   `illustrative ONLY; do NOT match specific keywords.\n\n` +
-  `Output ONLY one token: PROGRESS, NOT_FIXED, or OTHER.`;
+  `Output ONLY one token: PROGRESS, NOT_FIXED, ACKNOWLEDGEMENT, or OTHER.`;
 
-type FollowupKindToken = "progress" | "not_fixed" | "other";
+type FollowupKindToken = "progress" | "not_fixed" | "acknowledgement" | "other";
 
 function buildCustomerMessagesBlock(customerMessages: string[]): string {
   const lines = customerMessages.length === 0
@@ -286,6 +287,7 @@ function parseFollowupKindResponse(rawText: string): FollowupKindToken {
   const t = rawText.trim().toUpperCase();
   if (t.startsWith("NOT_FIXED")) return "not_fixed";
   if (t.startsWith("PROGRESS")) return "progress";
+  if (t.startsWith("ACKNOWLEDGEMENT")) return "acknowledgement";
   return "other";
 }
 

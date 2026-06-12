@@ -29,6 +29,7 @@ interface FollowupContext {
   kind: FollowupKind;
   urgent: boolean;
   shiftChanged: boolean;
+  openIssues: string[]; // names of escalated issues still being worked on
 }
 
 interface FollowupDeps {
@@ -44,6 +45,8 @@ interface FollowupDeps {
   noteForTeam: (sessionId: string, summary: string) => Promise<void>;
   // Customer-facing "got it, the team will look at this" message.
   reassureMessage: () => Promise<string>;
+  // Customer-facing "thanks, still working on <open issues>" reply.
+  ackReply: (openIssues: string[]) => Promise<string>;
 }
 
 interface FollowupResult {
@@ -62,6 +65,17 @@ async function handleIssueFollowup(
   deps: FollowupDeps
 ): Promise<FollowupResult> {
   const ctx = await deps.gatherContext(sessionId);
+
+  // Acknowledgement ("ok/thanks") while an MCP issue is still open → the MCP owns
+  // the reply (so Hugo does not generate its own closing / resolve prompt): thank
+  // the customer + name the in-progress issue(s) + keep the conversation open.
+  if (ctx.kind === "acknowledgement") {
+    if (ctx.openIssues.length > 0) {
+      return { action: "ack_open", next_step_for_user: await deps.ackReply(ctx.openIssues) };
+    }
+    return { action: "defer", next_step_for_user: "" };
+  }
+
   const action = decideFollowupAction({
     isDev: ctx.isDev,
     kind: ctx.kind,
@@ -137,6 +151,22 @@ function computeShiftChanged(messages: CrispMessage[], selfNickname: string): bo
   return !sameShift(customerTs, handleTs);
 }
 
+// Names of escalated issues, read from OUR escalation notes ("Issue: <desc>, ...").
+// Used to name the in-progress issue(s) when acknowledging the customer.
+function extractOpenIssueNames(messages: CrispMessage[], selfNickname: string): string[] {
+  const names: string[] = [];
+  for (const m of messages) {
+    if (m.from !== "operator" || m.type !== "note") continue;
+    if ((m.user?.nickname ?? "") !== selfNickname) continue; // only our own escalation notes
+    const content = typeof m.content === "string" ? m.content : "";
+    const match = content.match(/^\s*Issue:\s*([^\n]+)/i);
+    if (!match) continue;
+    const desc = match[1].split(/,\s*(?:reference|editor|ticket)\s*:/i)[0].trim();
+    if (desc) names.push(desc);
+  }
+  return [...new Set(names)];
+}
+
 function buildFollowupDeps(creds: CrispCreds, token: string): FollowupDeps {
   return {
     gatherContext: async (sessionId) => {
@@ -157,14 +187,23 @@ function buildFollowupDeps(creds: CrispCreds, token: string): FollowupDeps {
 
       const selfNickname = process.env.CRISP_NOTE_USER_NICKNAME ?? "";
       const shiftChanged = computeShiftChanged(messages, selfNickname);
+      const openIssues = extractOpenIssueNames(messages, selfNickname);
 
-      return { isDev, kind, urgent, shiftChanged };
+      return { isDev, kind, urgent, shiftChanged, openIssues };
     },
 
     // Neutral, transfer-safe wait message (avoids words that trip Crisp's
     // transfer scenario). Shared with the escalate flow's wait message.
     buyTimeMessage: async () => pickWaitMessage(undefined),
     reassureMessage: async () => pickWaitMessage(undefined),
+
+    // Acknowledgement reply that NAMES the open issue(s) and keeps the
+    // conversation open — so Hugo relays this instead of generating a closing.
+    ackReply: async (openIssues) => {
+      const list = openIssues.slice(0, 3).join(" and ");
+      const tail = openIssues.length > 1 ? "issues" : "issue";
+      return `Thanks! 😊 We're still working on the ${list} ${tail} for you — I'll update you right here as soon as it's done.`;
+    },
 
     transferLine: () => TRANSFER_LINE,
 
