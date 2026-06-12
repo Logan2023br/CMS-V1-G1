@@ -10,6 +10,8 @@ import { registerEscalateSectionIssueTool } from "@/mcp/tools/escalate_section_i
 import { registerEscalateHorizontalScrollIssueTool } from "@/mcp/tools/escalate_horizontal_scroll_issue/main.js";
 import { registerEscalateThemeOverrideIssueTool } from "@/mcp/tools/escalate_theme_override_issue/main.js";
 import { registerEscalateSpeedPageIssueTool } from "@/mcp/tools/escalate_speed_page_issue/main.js";
+import { registerSubmitAdditionalRequestTool } from "@/mcp/tools/submit_additional_request/main.js";
+import { registerHandleIssueFollowupTool } from "@/mcp/tools/handle_issue_followup/main.js";
 
 /**************************************************************************
  * MAIN
@@ -23,6 +25,8 @@ function registerTools(server: McpServer): void {
   registerEscalateHorizontalScrollIssueTool(server);
   registerEscalateThemeOverrideIssueTool(server);
   registerEscalateSpeedPageIssueTool(server);
+  registerSubmitAdditionalRequestTool(server);
+  registerHandleIssueFollowupTool(server);
 }
 
 /**************************************************************************
