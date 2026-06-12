@@ -2,7 +2,11 @@
  * IMPORTS
  ***************************************************************************/
 
-import { readCrispCreds, fetchConversationMessages } from "@/lib/crisp.js";
+import {
+  readCrispCreds,
+  fetchConversationMessages,
+  type CrispMessage,
+} from "@/lib/crisp.js";
 import { readSlackToken } from "@/lib/slack.js";
 import {
   generateCustomerReply,
@@ -76,6 +80,42 @@ function urlsIn(texts: string[]): string[] {
   return texts.flatMap((t) => t.match(/https?:\/\/[^\s)]+/gi) ?? []);
 }
 
+// Timestamp of the most recent escalation note ("Issue: …") — i.e. when the
+// issue the TS is CURRENTLY handling was escalated. Anything the customer sends
+// AFTER this belongs to the NEW additional issue, which may target a different
+// page (different editor link / screenshot). 0 if none found.
+function lastEscalationTs(messages: CrispMessage[], selfNickname: string): number {
+  let ts = 0;
+  for (const m of messages) {
+    if (m.from !== "operator" || m.type !== "note") continue;
+    if (selfNickname && (m.user?.nickname ?? "") !== selfNickname) continue;
+    const content = typeof m.content === "string" ? m.content : "";
+    if (!/^\s*Issue:\s*/i.test(content)) continue;
+    if (typeof m.timestamp === "number" && m.timestamp > ts) ts = m.timestamp;
+  }
+  return ts;
+}
+
+// Customer-provided debug info for the CURRENT new issue ONLY: the messages sent
+// after the last escalation. We never reuse the previous issue's editor/image,
+// because each issue can have its own editor link, screenshot and description.
+function newIssueWindow(
+  messages: CrispMessage[],
+  selfNickname: string
+): { texts: string[]; hasAttachment: boolean } {
+  const boundary = lastEscalationTs(messages, selfNickname);
+  const after = messages.filter((m) => {
+    if (m.from !== "user") return false;
+    if (boundary === 0) return true; // no prior escalation → whole conversation
+    return typeof m.timestamp === "number" && m.timestamp > boundary;
+  });
+  const texts = after
+    .filter((m) => m.type === "text" && typeof m.content === "string")
+    .map((m) => m.content as string);
+  const hasAttachment = after.some((m) => m.type === "file" || m.type === "animation");
+  return { texts, hasAttachment };
+}
+
 // Scan the whole set of customer messages (+ whether they attached a file) to
 // decide which debug info is already present. Reference = any non-editor URL,
 // an attached image/video, or an explicit mention of one.
@@ -134,18 +174,14 @@ async function defaultRelayRunner(
   const typeRes = await classifyIssueType(summary);
   const type = typeRes.ok && typeRes.type ? typeRes.type : "general";
 
-  // Read the FULL conversation so we count info the customer ALREADY provided
-  // (editor link, screenshot, …) anywhere — and never re-ask for it. We add the
-  // summary as a fallback for when the conversation can't be fetched.
+  // Read the conversation, but only the messages that belong to the CURRENT new
+  // issue (sent after the previous issue's escalation) — so the previous issue's
+  // editor link / screenshot is NOT mistaken for this one's. The summary is added
+  // as a fallback (it describes this new issue) for when the fetch returns little.
   const { messages } = await fetchConversationMessages(sessionId, creds);
-  const customerTexts = messages
-    .filter((m) => m.from === "user" && m.type === "text" && typeof m.content === "string")
-    .map((m) => m.content as string);
-  customerTexts.push(summary);
-  const hasAttachment = messages.some(
-    (m) => m.from === "user" && (m.type === "file" || m.type === "animation")
-  );
-  const present = detectPresence(customerTexts, hasAttachment);
+  const selfNickname = process.env.CRISP_NOTE_USER_NICKNAME ?? "";
+  const { texts, hasAttachment } = newIssueWindow(messages, selfNickname);
+  const present = detectPresence([...texts, summary], hasAttachment);
 
   // Ask ONCE for only what is still missing; relay as soon as it is all present.
   const missing = missingInfoPrompt(type, present);
@@ -243,4 +279,10 @@ async function submitAdditionalRequestHandler(
  * EXPORTS
  ***************************************************************************/
 
-export { submitAdditionalRequestHandler, missingInfoPrompt, detectPresence };
+export {
+  submitAdditionalRequestHandler,
+  missingInfoPrompt,
+  detectPresence,
+  newIssueWindow,
+  lastEscalationTs,
+};

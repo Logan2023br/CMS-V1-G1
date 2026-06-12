@@ -125,10 +125,12 @@ function registerSubmitAdditionalRequestTool(server: McpServer): void {
           because this is something you can answer yourself. ANSWER the customer's question
           directly from your own PageFly knowledge — do NOT relay it.
         - If status === "need_info": the tool did NOT relay because the request is still
-          missing the debug info this issue type needs. The tool reads the WHOLE conversation
-          and next_step_for_user asks ONLY for the items the customer has NOT provided yet —
-          relay it VERBATIM (do not add extra items, do not re-ask things already given).
-          Once the customer provides them, call this tool AGAIN; it will relay automatically.
+          missing the debug info this NEW issue needs. The tool reads the conversation for
+          THIS new issue only (messages after the previous issue's escalation — the previous
+          issue's editor link/screenshot does NOT count for the new one) and
+          next_step_for_user asks ONLY for the items the customer has NOT provided yet for
+          this issue — relay it VERBATIM (do not add extra items, do not re-ask things already
+          given). Once the customer provides them, call this tool AGAIN; it will relay.
         - Otherwise reply to the customer with next_step_for_user VERBATIM (in their language).
         - status tells you the internal outcome: 'posted' (relayed to TS), 'awaiting_start'
           (no TS has taken the case yet — the request is held and will be relayed once a TS
