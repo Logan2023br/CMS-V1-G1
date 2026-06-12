@@ -17,6 +17,7 @@ import {
   fetchConversationMeta,
   postCrispPrivateNote,
   type CrispCreds,
+  type CrispMessage,
 } from "@/lib/crisp.js";
 import { classifyFollowupKind, classifyUrgency } from "@/lib/anthropic.js";
 import { sameShift } from "@/lib/shifts.js";
@@ -101,6 +102,41 @@ async function handleIssueFollowup(
 const TRANSFER_LINE =
   "You have been transferred to our support team. Thank you for your patience.";
 
+// Reference timestamps for the shift comparison:
+//  - customerTs: the customer's CURRENT (latest) message.
+//  - handleTs:   when the issue was LAST handled = the latest REAL TS note. We
+//    exclude our own bot notes (escalation / "Slack:" / "[Hugo auto-replied]",
+//    authored by selfNickname) which would otherwise be ~now and make every
+//    follow-up look like the same shift. Fallback: the customer's PREVIOUS
+//    message (so a customer returning after a gap still compares correctly).
+function lastCustomerAndHandleTs(
+  messages: CrispMessage[],
+  selfNickname: string
+): { customerTs: number; handleTs: number } {
+  const sorted = [...messages]
+    .filter((m) => typeof m.timestamp === "number")
+    .sort((a, b) => (a.timestamp as number) - (b.timestamp as number));
+
+  const userMsgs = sorted.filter((m) => m.from === "user" && m.type === "text");
+  const customerTs = userMsgs.length ? (userMsgs[userMsgs.length - 1].timestamp as number) : 0;
+
+  const tsNotes = sorted.filter(
+    (m) => m.from === "operator" && m.type === "note" && (m.user?.nickname ?? "") !== selfNickname
+  );
+  let handleTs = tsNotes.length ? (tsNotes[tsNotes.length - 1].timestamp as number) : 0;
+  if (!handleTs && userMsgs.length >= 2) {
+    handleTs = userMsgs[userMsgs.length - 2].timestamp as number;
+  }
+  return { customerTs, handleTs };
+}
+
+// Deterministic: has the TS shift changed since the issue was last handled?
+function computeShiftChanged(messages: CrispMessage[], selfNickname: string): boolean {
+  const { customerTs, handleTs } = lastCustomerAndHandleTs(messages, selfNickname);
+  if (!customerTs || !handleTs) return false;
+  return !sameShift(customerTs, handleTs);
+}
+
 function buildFollowupDeps(creds: CrispCreds, token: string): FollowupDeps {
   return {
     gatherContext: async (sessionId) => {
@@ -119,17 +155,8 @@ function buildFollowupDeps(creds: CrispCreds, token: string): FollowupDeps {
       const urgRes = await classifyUrgency(customerTexts);
       const urgent = urgRes.ok ? urgRes.urgent === true : false;
 
-      const lastCustomerTs = userMsgs.length
-        ? userMsgs[userMsgs.length - 1].timestamp ?? 0
-        : 0;
-      const operatorNotes = messages.filter(
-        (m) => m.from === "operator" && m.type === "note" && typeof m.timestamp === "number"
-      );
-      const lastHandleTs = operatorNotes.length
-        ? (operatorNotes[operatorNotes.length - 1].timestamp as number)
-        : 0;
-      const shiftChanged =
-        lastCustomerTs > 0 && lastHandleTs > 0 ? !sameShift(lastCustomerTs, lastHandleTs) : false;
+      const selfNickname = process.env.CRISP_NOTE_USER_NICKNAME ?? "";
+      const shiftChanged = computeShiftChanged(messages, selfNickname);
 
       return { isDev, kind, urgent, shiftChanged };
     },
@@ -154,6 +181,8 @@ function buildFollowupDeps(creds: CrispCreds, token: string): FollowupDeps {
 export {
   handleIssueFollowup,
   buildFollowupDeps,
+  computeShiftChanged,
+  lastCustomerAndHandleTs,
   TRANSFER_LINE,
   NOTE_PREFIX_NEW_SHIFT,
   NOTE_PREFIX_DEV_RECHECK,

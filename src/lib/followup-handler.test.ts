@@ -2,11 +2,56 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   handleIssueFollowup,
+  computeShiftChanged,
   NOTE_PREFIX_NEW_SHIFT,
   NOTE_PREFIX_DEV_RECHECK,
   type FollowupContext,
   type FollowupDeps,
 } from "./followup-handler.ts";
+import type { CrispMessage } from "./crisp.ts";
+
+// epoch ms for a given GMT+7 hour:minute (UTC = GMT+7 - 7).
+function atGmt7(hour: number, minute = 0): number {
+  return Date.UTC(2026, 5, 11, hour - 7, minute);
+}
+const SELF = "PageFly"; // our bot's note nickname
+
+function userMsg(tsMs: number): CrispMessage {
+  return { from: "user", type: "text", content: "hi", timestamp: tsMs };
+}
+function tsNote(tsMs: number, nickname = "Logan"): CrispMessage {
+  return { from: "operator", type: "note", content: "Logan start", timestamp: tsMs, user: { nickname } };
+}
+function botNote(tsMs: number): CrispMessage {
+  return { from: "operator", type: "note", content: "Issue: ...", timestamp: tsMs, user: { nickname: SELF } };
+}
+
+test("computeShiftChanged: example — handled 7:00 (05-08), customer returns 11:15 (11-14) => true", () => {
+  const msgs = [userMsg(atGmt7(6, 50)), tsNote(atGmt7(7, 0)), userMsg(atGmt7(11, 15))];
+  assert.equal(computeShiftChanged(msgs, SELF), true);
+});
+
+test("computeShiftChanged: ignores our own bot notes (the real fix)", () => {
+  // TS handled at 7:00; a bot note posted at 11:10 (~now); customer returns 11:15.
+  // Without excluding the bot note, handleTs would be 11:10 → wrongly "same shift".
+  const msgs = [tsNote(atGmt7(7, 0)), botNote(atGmt7(11, 10)), userMsg(atGmt7(11, 15))];
+  assert.equal(computeShiftChanged(msgs, SELF), true);
+});
+
+test("computeShiftChanged: same shift => false", () => {
+  const msgs = [tsNote(atGmt7(11, 0)), userMsg(atGmt7(11, 30))];
+  assert.equal(computeShiftChanged(msgs, SELF), false);
+});
+
+test("computeShiftChanged: no TS note → falls back to previous customer message", () => {
+  const msgs = [userMsg(atGmt7(7, 0)), userMsg(atGmt7(11, 15))];
+  assert.equal(computeShiftChanged(msgs, SELF), true);
+});
+
+test("computeShiftChanged: not enough reference → false", () => {
+  assert.equal(computeShiftChanged([userMsg(atGmt7(11, 0))], SELF), false);
+  assert.equal(computeShiftChanged([], SELF), false);
+});
 
 function makeDeps(ctx: FollowupContext) {
   const calls = { relaySame: [] as string[], noteForTeam: [] as string[] };
