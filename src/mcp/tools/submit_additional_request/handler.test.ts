@@ -1,0 +1,52 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { submitAdditionalRequestHandler } from "./handler.ts";
+
+const fixedReply = async () => "Đã chuyển yêu cầu cho team kỹ thuật giúp bạn nhé 😊";
+
+test("submitAdditionalRequest: posted → relayed true, status posted, relays reply", async () => {
+  const out = await submitAdditionalRequestHandler(
+    { request_summary: "Customer wants a sticky header.", crisp_session_id: "sess" },
+    async () => ({ posted: true, status: "posted" }),
+    fixedReply
+  );
+  assert.equal(out.relayed, true);
+  assert.equal(out.status, "posted");
+  assert.equal(out.next_step_for_user, "Đã chuyển yêu cầu cho team kỹ thuật giúp bạn nhé 😊");
+});
+
+test("submitAdditionalRequest: awaiting_start → relayed false but still a positive reply", async () => {
+  const out = await submitAdditionalRequestHandler(
+    { request_summary: "Wants X.", crisp_session_id: "sess" },
+    async () => ({ posted: false, status: "awaiting_start" }),
+    fixedReply
+  );
+  assert.equal(out.relayed, false);
+  assert.equal(out.status, "awaiting_start");
+  assert.equal(out.next_step_for_user.length > 0, true);
+});
+
+test("submitAdditionalRequest: not_configured → relayed false, error surfaced, customer reply still safe", async () => {
+  const out = await submitAdditionalRequestHandler(
+    { request_summary: "Wants X.", crisp_session_id: "sess" },
+    async () => ({ posted: false, status: "not_configured", error: "SLACK_BOT_TOKEN missing." }),
+    fixedReply
+  );
+  assert.equal(out.relayed, false);
+  assert.equal(out.status, "not_configured");
+  assert.equal(out.error, "SLACK_BOT_TOKEN missing.");
+  assert.equal(out.next_step_for_user.length > 0, true);
+});
+
+test("submitAdditionalRequest: passes session id and summary through to the relay runner", async () => {
+  let captured: { sessionId: string; summary: string } | null = null;
+  await submitAdditionalRequestHandler(
+    { request_summary: "Aggregated request text.", crisp_session_id: "session_abc" },
+    async (sessionId, summary) => {
+      captured = { sessionId, summary };
+      return { posted: true, status: "posted" };
+    },
+    fixedReply
+  );
+  assert.deepEqual(captured, { sessionId: "session_abc", summary: "Aggregated request text." });
+});
