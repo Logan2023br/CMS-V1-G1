@@ -10,9 +10,11 @@ import {
   filterValidUrls,
   formatReferenceMedia,
   hasAnyReferenceMedia,
-  looksLikePlaceholder,
   pickMissingInfoMessage,
   pickWaitMessage,
+  pickWrongEditorLinkMessage,
+  validateEditorLink,
+  groundPublishConsent,
   translateIssueToEnglish,
   tryPostNoteWithScoring,
   makeDedupKey,
@@ -124,7 +126,20 @@ async function escalateAnimationIssueHandler(
 
   const missing: MissingField[] = [];
 
-  if (!input.editor_link || looksLikePlaceholder(input.editor_link) || !urlAppearsInMessages(input.editor_link, customerTexts)) {
+  const editorStatus = validateEditorLink(input.editor_link, customerTexts);
+  if (editorStatus === "wrong_type") {
+    return {
+      issue_summary: "The link provided is not a PageFly editor link.",
+      is_ready_for_escalation: false,
+      missing_info: ["editor_link"],
+      crisp_note: { content: "", formatted_message: "" },
+      next_step_for_user: await pickWrongEditorLinkMessage(input.customer_last_message_text),
+      note_posted: false,
+      note_post_error:
+        "The customer's link is not a PageFly editor link (wrong type). Hugo must ask for the real editor link; do NOT escalate with a homepage/preview/admin link.",
+    };
+  }
+  if (editorStatus === "missing") {
     missing.push("editor_link");
   }
   if (
@@ -135,10 +150,12 @@ async function escalateAnimationIssueHandler(
   ) {
     missing.push("reference");
   }
-  if (
-    input.publish_status !== "published" &&
-    input.publish_status !== "only_save"
-  ) {
+  const consent = await groundPublishConsent(
+    customerTexts,
+    input.publish_status === "published" ? "publish"
+      : input.publish_status === "only_save" ? "save" : undefined
+  );
+  if (consent === "unknown") {
     missing.push("publish_status");
   }
 
@@ -176,7 +193,7 @@ async function escalateAnimationIssueHandler(
       editorLink,
       referenceUrls: validReferenceUrls,
       customerAttachedFiles: hasFiles,
-      publishStatus: input.publish_status,
+      publishStatus: consent === "publish" ? "published" : "only_save",
     },
     providedTicketUrl: input.ticket_url,
     formatNote: formatAnimationNoteContent,

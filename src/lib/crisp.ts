@@ -201,6 +201,7 @@ interface CrispMeta {
   data?: {
     nickname?: string;
     email?: string;
+    segments?: string[];
     data?: {
       store_access?: unknown;
       store_url?: unknown;
@@ -281,6 +282,42 @@ async function setStoreAccessMeta(
   return patchConversationData(sessionId, creds, { store_access: value });
 }
 
+// Add a conversation segment (e.g. "dev") without removing existing ones.
+// Segments live at the meta top level (meta.data.segments), not inside the
+// custom-data object, so this PATCHes { segments } directly.
+async function addConversationSegment(
+  sessionId: string,
+  creds: CrispCreds,
+  segment: string
+): Promise<{ ok: boolean; error?: string }> {
+  const { meta, error } = await fetchConversationMeta(sessionId, creds);
+  if (error) return { ok: false, error };
+  const existing = Array.isArray(meta?.data?.segments) ? meta!.data!.segments! : [];
+  if (existing.includes(segment)) return { ok: true };
+  const segments = [...existing, segment];
+
+  const url = `https://api.crisp.chat/v1/website/${creds.websiteId}/conversation/${sessionId}/meta`;
+  try {
+    const response = await fetch(url, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": buildAuthHeader(creds),
+        "X-Crisp-Tier": "plugin",
+      },
+      body: JSON.stringify({ segments }),
+    });
+    if (!response.ok) {
+      const responseBody = await response.text();
+      return { ok: false, error: `Crisp set-segments ${response.status}: ${responseBody.slice(0, 300)}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: `Network/exception: ${message}` };
+  }
+}
+
 /**************************************************************************
  * EXPORTS
  ***************************************************************************/
@@ -294,6 +331,7 @@ export {
   fetchConversationMessages,
   fetchConversationMeta,
   setStoreAccessMeta,
+  addConversationSegment,
   patchConversationData,
   verifyHmacSignature,
   type CrispCreds,

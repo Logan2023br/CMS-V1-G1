@@ -2,7 +2,7 @@
  * IMPORTS
  ***************************************************************************/
 
-import { hasVietnameseDiacritics } from "@/lib/escalation-shared.js";
+import { hasVietnameseDiacritics, classifyPageFlyLink } from "@/lib/escalation-shared.js";
 import {
   generateCustomerReply,
   stripSlackBridgePrefix,
@@ -158,10 +158,13 @@ function isValidHomepageUrl(value: string | undefined): boolean {
   if (trimmed.length === 0) return false;
   try {
     const u = new URL(trimmed);
-    return u.protocol === "http:" || u.protocol === "https:";
+    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
   } catch {
     return false;
   }
+  // Must be a storefront/homepage URL — reject editor / preview / admin links
+  // the customer may have pasted into the homepage slot by mistake.
+  return classifyPageFlyLink(trimmed) === "homepage";
 }
 
 // Homepage is only trusted when it is a valid URL AND Hugo confirmed the

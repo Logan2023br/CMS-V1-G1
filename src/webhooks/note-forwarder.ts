@@ -8,6 +8,7 @@ import {
   postCrispText,
   fetchConversationMessages,
   fetchConversationMeta,
+  addConversationSegment,
 } from "@/lib/crisp.js";
 import {
   buildPrompt,
@@ -31,6 +32,16 @@ import {
  ***************************************************************************/
 
 const MAX_CUSTOMER_MESSAGES = 5;
+
+// Standard message sent to the customer when a TS note asks to escalate the
+// issue to the developer team (a "dev note"). Sent verbatim.
+const DEV_TEAM_MESSAGE =
+  "Sorry for keep you wait, we've checked this issue but we currently not yet investigated the cause yet.\n\n" +
+  "This issue might need to be checked further in the system and i've forwarded it to our developer team for their deeper technical checking\n\n" +
+  "Our developers operate from 8 AM to 5 PM (GMT+7) timezone Mon - Fri. Please allow them to work on your issue, and eventually get back to you.\n\n" +
+  "They will reach out to you via this chat window and if you are unavailable, you will be notified via email.\n\n" +
+  "I already put this in a note so that our developers can fix it as soon as possible.\n\n" +
+  "Thank you for your understanding and patience";
 
 interface CrispLikeMessage {
   type?: string;
@@ -179,6 +190,46 @@ async function forwardNoteToCustomer(args: ForwardArgs): Promise<void> {
     );
     console.log(
       `[note-forwarder] session=${sessionId}: access instructions sent (${translation.text.length} chars)`
+    );
+    return;
+  }
+
+  // 2b) Dev-team escalation → send the standard "forwarded to developers"
+  //     message in the CUSTOMER'S language AND tag the conversation "dev".
+  if (intent === "dev_team") {
+    const translation = await translateAccessInstructions(DEV_TEAM_MESSAGE, customerMessages);
+    const devMessage =
+      translation.ok && translation.text && translation.text.trim().length > 0
+        ? translation.text.trim()
+        : DEV_TEAM_MESSAGE; // fall back to the English source if translation fails
+
+    const sendResult = await postCrispText(sessionId, devMessage, creds);
+    if (!sendResult.ok) {
+      await postCrispPrivateNote(
+        sessionId,
+        `[Hugo failed to send dev-team message to customer]: ${sendResult.error}`,
+        creds
+      );
+      console.error(
+        `[note-forwarder] session=${sessionId}: postCrispText (dev) failed: ${sendResult.error}`
+      );
+      return;
+    }
+
+    const seg = await addConversationSegment(sessionId, creds, "dev");
+    if (!seg.ok) {
+      console.error(
+        `[note-forwarder] session=${sessionId}: addConversationSegment(dev) failed: ${seg.error}`
+      );
+    }
+
+    await postCrispPrivateNote(
+      sessionId,
+      `[Hugo dev-team escalation${seg.ok ? " + tagged 'dev' segment" : " (segment tagging failed)"}]: ${devMessage}`,
+      creds
+    );
+    console.log(
+      `[note-forwarder] session=${sessionId}: dev-team message sent, segment_added=${seg.ok}`
     );
     return;
   }

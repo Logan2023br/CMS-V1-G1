@@ -10,6 +10,8 @@ import {
   parseClassifyResponse,
   buildAccessGrantedPrompt,
   parseAccessGrantedResponse,
+  parseFollowupKindResponse,
+  parseUrgencyResponse,
 } from "./anthropic.ts";
 
 test("hasHugoPrefix: case-insensitive match after trim", () => {
@@ -89,6 +91,24 @@ test("parseClassifyResponse: ACCESS_INSTRUCTIONS token => access_instructions", 
 
 test("parseClassifyResponse: RELAY token => relay", () => {
   assert.equal(parseClassifyResponse("RELAY"), "relay");
+});
+
+test("parseClassifyResponse: DEV_TEAM token => dev_team", () => {
+  assert.equal(parseClassifyResponse("DEV_TEAM"), "dev_team");
+  assert.equal(parseClassifyResponse("  dev_team  "), "dev_team");
+});
+
+test("parseFollowupKindResponse: tokens map correctly", () => {
+  assert.equal(parseFollowupKindResponse("PROGRESS"), "progress");
+  assert.equal(parseFollowupKindResponse("NOT_FIXED"), "not_fixed");
+  assert.equal(parseFollowupKindResponse("OTHER"), "other");
+  assert.equal(parseFollowupKindResponse("anything else"), "other");
+});
+
+test("parseUrgencyResponse: URGENT => true, else false", () => {
+  assert.equal(parseUrgencyResponse("URGENT"), true);
+  assert.equal(parseUrgencyResponse("NORMAL"), false);
+  assert.equal(parseUrgencyResponse(""), false);
 });
 
 test("parseClassifyResponse: anything unclear => relay (safe default)", () => {

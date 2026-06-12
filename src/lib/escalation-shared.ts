@@ -1,12 +1,16 @@
 import {
   readCrispCreds,
   postCrispPrivateNote,
-  postCrispText,
   fetchConversationMessages,
   fetchConversationMeta,
   patchConversationData,
 } from "@/lib/crisp.js";
-import { callClaude, generateCustomerReply } from "@/lib/anthropic.js";
+import {
+  callClaude,
+  generateCustomerReply,
+  classifyPublishConsent,
+  type PublishConsent,
+} from "@/lib/anthropic.js";
 
 /**************************************************************************
  * DEDUP HELPERS — one escalation note per (tool + editor page)
@@ -70,6 +74,80 @@ async function fetchCustomerTexts(sessionId: string): Promise<string[]> {
 }
 
 /**************************************************************************
+ * PAGEFLY LINK TYPE — classify a URL by its structure so we accept the RIGHT
+ * KIND of link in each slot (an editor link must really be an editor link,
+ * not a homepage / preview / admin link the customer happened to paste).
+ *
+ * Editor:   https://admin.shopify.com/store/<store>/apps/pagefly/editor?...id=...&type=...
+ * Preview:  https://<store>.myshopify.com/apps/pagefly/preview?id=...
+ * Homepage: the store's storefront root (myshopify.com or a custom domain),
+ *           i.e. any other valid http(s) URL that is not editor/preview/admin.
+ ***************************************************************************/
+
+type PageFlyLinkType = "editor" | "preview" | "homepage" | "admin" | "other";
+
+function classifyPageFlyLink(url: string | undefined): PageFlyLinkType {
+  if (!url || typeof url !== "string") return "other";
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    return "other";
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return "other";
+  const host = u.hostname.toLowerCase();
+  const path = u.pathname.toLowerCase();
+
+  // PageFly editor lives under the Shopify admin app path.
+  if (host === "admin.shopify.com" && path.includes("/apps/pagefly/editor")) {
+    return "editor";
+  }
+  // PageFly live preview path (on the storefront domain).
+  if (path.includes("/apps/pagefly/preview")) {
+    return "preview";
+  }
+  // Any other admin.shopify.com link (not the PageFly editor).
+  if (host === "admin.shopify.com") {
+    return "admin";
+  }
+  // Everything else valid is treated as a storefront / homepage URL.
+  return "homepage";
+}
+
+function isEditorLink(url: string | undefined): boolean {
+  return classifyPageFlyLink(url) === "editor";
+}
+
+// Ground the publish-vs-save decision in the customer's REAL messages so Hugo
+// cannot fabricate consent. Returns the customer's actual answer; "unknown" if
+// they have not answered (the handler must then ask). On classifier failure we
+// fall back to Hugo's hint so an LLM outage does not block every escalation.
+async function groundPublishConsent(
+  customerTexts: string[],
+  hugoHint: PublishConsent | undefined
+): Promise<PublishConsent> {
+  const result = await classifyPublishConsent(customerTexts);
+  if (result.ok && result.consent) {
+    return result.consent;
+  }
+  return hugoHint ?? "unknown";
+}
+
+// Validate a single editor-link slot against the customer's messages AND its
+// structure. "missing" = nothing usable provided; "wrong_type" = the customer
+// sent a URL but it is not an editor link (e.g. a homepage); "ok" = a real
+// editor link the customer actually pasted.
+function validateEditorLink(
+  editorLink: string | undefined,
+  customerTexts: string[]
+): "ok" | "missing" | "wrong_type" {
+  if (!editorLink || looksLikePlaceholder(editorLink) || !urlAppearsInMessages(editorLink, customerTexts)) {
+    return "missing";
+  }
+  return isEditorLink(editorLink) ? "ok" : "wrong_type";
+}
+
+/**************************************************************************
  * CONSTANTS
  ***************************************************************************/
 
@@ -79,10 +157,10 @@ async function fetchCustomerTexts(sessionId: string): Promise<string[]> {
 // resort fallback used when the Claude call fails or no API key is set —
 // the VI/EN heuristic picks one based on diacritics in customer_last_message_text.
 const WAIT_MESSAGE_VI =
-  "Cảm ơn bạn đã cung cấp đầy đủ thông tin nhé 😊 Mình đã chuyển vấn đề này đến team technical để kiểm tra chi tiết. Bạn vui lòng chờ trong vài phút, team sẽ xem xét và phản hồi bạn sớm nhất có thể!";
+  "Cảm ơn bạn đã cung cấp đầy đủ thông tin nhé 😊 Tụi mình đang kiểm tra giúp bạn và sẽ phản hồi ngay tại đây khi có cập nhật!";
 
 const WAIT_MESSAGE_EN =
-  "Thank you for sharing all the details 😊 I've forwarded this to our technical team for a closer look. Please give them a few minutes — they'll review and reply as soon as possible!";
+  "Thanks for sharing all the details 😊 We're looking into this for you now and will reply right here with an update soon!";
 
 const TICKET_URL_FALLBACK = "(unknown — tool was called without ticket_url)";
 
@@ -117,6 +195,9 @@ function fallbackMissingInfoMessage(
 async function pickWaitMessage(
   customerText: string | undefined
 ): Promise<string> {
+  // Generated in the customer's language. The wait_message intent wording is
+  // deliberately neutral (no "forwarded"/"technical team") to avoid tripping
+  // Crisp's transfer-to-support automation.
   const result = await generateCustomerReply({
     intent: "wait_message",
     customerLastMessage: customerText,
@@ -140,6 +221,35 @@ async function pickMissingInfoMessage(
     return result.text.trim();
   }
   return fallbackMissingInfoMessage(customerText, labelsEnglish);
+}
+
+// Shown when the customer sent a link that is NOT a PageFly editor link
+// (e.g. they pasted their homepage). Includes the screenshot guide on where to
+// copy the real editor link. The image URL must be preserved exactly.
+const EDITOR_LINK_GUIDE_IMAGE = "https://prnt.sc/-BMC7cD-5o38";
+
+const WRONG_EDITOR_LINK_VI =
+  `Hình như link bạn gửi chưa phải là link editor của PageFly 😊 Bạn có thể lấy đúng link editor theo hướng dẫn trong ảnh này: ${EDITOR_LINK_GUIDE_IMAGE} — rồi gửi lại giúp mình nhé.`;
+
+const WRONG_EDITOR_LINK_EN =
+  `Hmm, the link you sent doesn't look like a PageFly editor link 😊 You can copy the correct editor link by following this screenshot: ${EDITOR_LINK_GUIDE_IMAGE} — then send it to me, please.`;
+
+function fallbackWrongEditorLinkMessage(customerText: string | undefined): string {
+  return hasVietnameseDiacritics(customerText) ? WRONG_EDITOR_LINK_VI : WRONG_EDITOR_LINK_EN;
+}
+
+async function pickWrongEditorLinkMessage(
+  customerText: string | undefined
+): Promise<string> {
+  const result = await generateCustomerReply({
+    intent: "wrong_editor_link",
+    customerLastMessage: customerText,
+    missingLabelsEn: EDITOR_LINK_GUIDE_IMAGE,
+  });
+  if (result.ok && result.text && result.text.trim().length > 0) {
+    return result.text.trim();
+  }
+  return fallbackWrongEditorLinkMessage(customerText);
 }
 
 // Hugo sometimes ignores the "issue_description must be English" rule in the
@@ -282,7 +392,7 @@ interface TryPostArgs<TFields> {
 async function tryPostNoteWithScoring<TFields>(
   args: TryPostArgs<TFields>
 ): Promise<PostNoteResult> {
-  const { hintedSessionId, dedupKey, customerLastMessageText, fields, providedTicketUrl, formatNote } = args;
+  const { hintedSessionId, dedupKey, fields, providedTicketUrl, formatNote } = args;
 
   const creds = readCrispCreds();
   if (!creds) {
@@ -298,15 +408,12 @@ async function tryPostNoteWithScoring<TFields>(
   //    Crisp MCP call) → POST the note directly to that conversation.
   if (hintedSessionId) {
     const ticketUrl = providedTicketUrl ?? buildTicketUrl(creds.websiteId, hintedSessionId);
-    let noteContent = formatNote(fields, ticketUrl);
+    const noteContent = formatNote(fields, ticketUrl);
 
-    // Send the "we've forwarded it, please wait" message to the customer
-    // DIRECTLY (server-side, automated) so delivery does not depend on the AI
-    // agent relaying next_step_for_user.
-    const sendWaitMessage = async () => {
-      const waitMsg = await pickWaitMessage(customerLastMessageText);
-      await postCrispText(hintedSessionId, waitMsg, creds);
-    };
+    // NOTE: the customer-facing "we've forwarded it, please wait" message is NOT
+    // sent here. The tool returns it in next_step_for_user and the AI agent (Hugo)
+    // relays it — single source, no duplicate. (Previously the tool also posted it
+    // directly, which double-sent the message.)
 
     // Dedup: one note per (tool + editor page). The dedup state is stored in the
     // conversation custom data (meta), NOT in the visible note. A failed read does
@@ -318,7 +425,6 @@ async function tryPostNoteWithScoring<TFields>(
       currentData = readConversationData(meta.meta);
       refs = readEscalatedRefs(currentData);
       if (refs.includes(dedupKey)) {
-        await sendWaitMessage();
         return {
           posted: false,
           duplicate: true,
@@ -339,7 +445,6 @@ async function tryPostNoteWithScoring<TFields>(
           escalated_refs: [...refs, dedupKey].join("\n"),
         });
       }
-      await sendWaitMessage();
       return {
         posted: true,
         sessionUsed: hintedSessionId,
@@ -388,8 +493,15 @@ export {
   makeDedupKey,
   urlAppearsInMessages,
   fetchCustomerTexts,
+  classifyPageFlyLink,
+  isEditorLink,
+  validateEditorLink,
+  pickWrongEditorLinkMessage,
+  groundPublishConsent,
+  EDITOR_LINK_GUIDE_IMAGE,
   formatReferenceMedia,
   hasAnyReferenceMedia,
+  type PageFlyLinkType,
   type SessionMatchInfo,
   type PostNoteResult,
   type ReferenceMediaInput,
