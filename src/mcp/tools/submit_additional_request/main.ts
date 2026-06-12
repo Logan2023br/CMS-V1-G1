@@ -80,10 +80,7 @@ function registerSubmitAdditionalRequestTool(server: McpServer): void {
         2. If (after Step 0) it is a real problem that NEEDS the TS, GATHER the debug details
            the TS needs BEFORE posting: the PageFly editor link of the affected page, a
            screenshot / video or a clear description of the error, and any relevant context.
-           Ask for everything still missing in ONE message — never one item at a time, never
-           in a fixed sequence. NEVER re-ask for anything the customer has ALREADY provided
-           anywhere earlier in the conversation (editor link, screenshot, publish/save, etc.).
-           Do NOT post until you have ENOUGH info.
+           Ask the customer for whatever is missing. Do NOT post until you have ENOUGH info.
         3. Ask whether they have any OTHER request as well
            ("Bạn còn cần hỗ trợ thêm gì nữa không?" / "Is there anything else?").
         4. ONLY THEN — once you understand it AND have the debug details — call this tool ONCE
@@ -124,11 +121,11 @@ function registerSubmitAdditionalRequestTool(server: McpServer): void {
         - If status === "answerable" (next_step_for_user is EMPTY): the tool did NOT relay
           because this is something you can answer yourself. ANSWER the customer's question
           directly from your own PageFly knowledge — do NOT relay it.
-        - If status === "need_info": the tool did NOT relay because the request is still
-          missing the debug info this issue type needs. The tool reads the WHOLE conversation
-          and next_step_for_user asks ONLY for the items the customer has NOT provided yet —
-          relay it VERBATIM (do not add extra items, do not re-ask things already given).
-          Once the customer provides them, call this tool AGAIN; it will relay automatically.
+        - If status === "need_info": the tool did NOT relay because the request is missing
+          the debug info this issue type needs (e.g. a page editor link, a reference). Relay
+          next_step_for_user (it asks for exactly what is needed for this type), collect it
+          from the customer, then call this tool AGAIN with it in request_summary. Do NOT
+          post to the team until you have it.
         - Otherwise reply to the customer with next_step_for_user VERBATIM (in their language).
         - status tells you the internal outcome: 'posted' (relayed to TS), 'awaiting_start'
           (no TS has taken the case yet — the request is held and will be relayed once a TS

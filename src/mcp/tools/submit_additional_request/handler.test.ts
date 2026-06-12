@@ -1,44 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { submitAdditionalRequestHandler, missingInfoPrompt, detectPresence } from "./handler.ts";
+import { submitAdditionalRequestHandler, missingInfoPrompt } from "./handler.ts";
 
 const EDITOR = "https://admin.shopify.com/store/x/apps/pagefly/editor?id=abc&type=page";
 
-test("detectPresence: editor link anywhere in customer texts → hasEditor", () => {
-  assert.equal(detectPresence([`cart broken ${EDITOR}`], false).hasEditor, true);
-  assert.equal(detectPresence(["cart broken"], false).hasEditor, false);
+test("missingInfoPrompt: page_broken without editor link → asks", () => {
+  assert.notEqual(missingInfoPrompt("page_broken", "cart drawer not updating"), null);
 });
 
-test("detectPresence: an attached file/screenshot counts as a reference", () => {
-  assert.equal(detectPresence(["cart broken"], true).hasReference, true);
-  // a non-editor URL also counts
-  assert.equal(detectPresence(["see https://prnt.sc/abc"], false).hasReference, true);
-  assert.equal(detectPresence(["cart broken"], false).hasReference, false);
-});
-
-test("missingInfoPrompt: page_broken without editor → asks (editor only)", () => {
-  const p = missingInfoPrompt("page_broken", { hasEditor: false, hasReference: false });
-  assert.notEqual(p, null);
-  assert.match(p as string, /editor link/i);
-});
-
-test("missingInfoPrompt: page_broken WITH editor → ok (null), reference not required", () => {
-  assert.equal(missingInfoPrompt("page_broken", { hasEditor: true, hasReference: false }), null);
+test("missingInfoPrompt: page_broken WITH editor link → ok (null)", () => {
+  assert.equal(missingInfoPrompt("page_broken", `cart broken ${EDITOR}`), null);
 });
 
 test("missingInfoPrompt: animation needs editor AND a reference", () => {
-  assert.notEqual(missingInfoPrompt("animation", { hasEditor: true, hasReference: false }), null);
-  assert.equal(missingInfoPrompt("animation", { hasEditor: true, hasReference: true }), null);
-});
-
-test("missingInfoPrompt: asks ONLY for missing items (editor present, ref missing)", () => {
-  const p = missingInfoPrompt("animation", { hasEditor: true, hasReference: false }) as string;
-  assert.doesNotMatch(p, /editor link/i); // editor already provided → not re-asked
-  assert.match(p, /screenshot|video|reference/i);
+  // editor present but no reference → still asks
+  assert.notEqual(missingInfoPrompt("animation", `effect not working ${EDITOR}`), null);
+  // editor + reference (image mention) → ok
+  assert.equal(missingInfoPrompt("animation", `effect not working ${EDITOR}, see attached video`), null);
 });
 
 test("missingInfoPrompt: general issue needs nothing → ok (null)", () => {
-  assert.equal(missingInfoPrompt("general", { hasEditor: false, hasReference: false }), null);
+  assert.equal(missingInfoPrompt("general", "analytics not tracking store-wide"), null);
 });
 
 const fixedReply = async () => "Đã chuyển yêu cầu cho team kỹ thuật giúp bạn nhé 😊";
