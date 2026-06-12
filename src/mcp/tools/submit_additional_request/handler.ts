@@ -2,7 +2,7 @@
  * IMPORTS
  ***************************************************************************/
 
-import { readCrispCreds } from "@/lib/crisp.js";
+import { readCrispCreds, fetchConversationMessages } from "@/lib/crisp.js";
 import { readSlackToken } from "@/lib/slack.js";
 import {
   generateCustomerReply,
@@ -49,62 +49,56 @@ interface RelayOutcome {
 interface RequiredInfo {
   editor: boolean; // a PageFly editor link of the affected page
   reference: boolean; // a screenshot / video / reference URL
-  ask: string; // customer-facing message listing what to provide for this type
 }
 
 const REQUIRED_INFO: Record<IssueTypeToken, RequiredInfo> = {
-  animation: {
-    editor: true,
-    reference: true,
-    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the page, (2) a reference link or image/video of the effect you want, (3) whether we may publish or only save, and (4) a short description. 😊",
-  },
-  page_broken: {
-    editor: true,
-    reference: false,
-    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the affected page, (2) a screenshot/video if you can, (3) whether we may publish or only save, and (4) a short description of what's happening. 😊",
-  },
-  section: {
-    editor: true,
-    reference: false,
-    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the page, (2) a screenshot/video if you can, (3) whether we may publish or only save, and (4) a short description. 😊",
-  },
-  horizontal_scroll: {
-    editor: true,
-    reference: false,
-    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the page, (2) a screenshot/video if you can, (3) whether we may publish or only save, and (4) a short description. 😊",
-  },
-  speed: {
-    editor: true,
-    reference: false,
-    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the slow page, (2) whether we may publish or only save, and (3) a short description. 😊",
-  },
-  theme: {
-    editor: true,
-    reference: false,
-    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the page, (2) a screenshot/video if you can, (3) whether we may publish or only save, and (4) a short description. 😊",
-  },
-  general: { editor: false, reference: false, ask: "" },
+  animation: { editor: true, reference: true },
+  page_broken: { editor: true, reference: false },
+  section: { editor: true, reference: false },
+  horizontal_scroll: { editor: true, reference: false },
+  speed: { editor: true, reference: false },
+  theme: { editor: true, reference: false },
+  general: { editor: false, reference: false },
 };
 
-function summaryHasEditorLink(summary: string): boolean {
-  const urls = summary.match(/https?:\/\/[^\s)]+/gi) ?? [];
-  return urls.some((u) => isEditorLink(u));
+const EDITOR_LABEL = "the PageFly editor link of the affected page";
+const REFERENCE_LABEL =
+  "a screenshot, short video, or reference link showing the problem";
+
+// What the customer has ALREADY provided anywhere in the conversation — so we
+// never re-ask for something already given.
+interface InfoPresence {
+  hasEditor: boolean;
+  hasReference: boolean;
 }
 
-// Reference = any non-editor URL, or a mention of an attached image/video.
-function summaryHasReference(summary: string): boolean {
-  const urls = summary.match(/https?:\/\/[^\s)]+/gi) ?? [];
-  if (urls.some((u) => !isEditorLink(u))) return true;
-  return /\b(image|images|screenshot|video|photo|picture|attach|attached|attachment)\b/i.test(summary);
+function urlsIn(texts: string[]): string[] {
+  return texts.flatMap((t) => t.match(/https?:\/\/[^\s)]+/gi) ?? []);
 }
 
-// Per-type gate: does the summary carry the debug info this issue type needs?
-// Returns the ask message if something required is missing, else null (ok to relay).
-function missingInfoPrompt(type: IssueTypeToken, summary: string): string | null {
+// Scan the whole set of customer messages (+ whether they attached a file) to
+// decide which debug info is already present. Reference = any non-editor URL,
+// an attached image/video, or an explicit mention of one.
+function detectPresence(customerTexts: string[], hasAttachment: boolean): InfoPresence {
+  const urls = urlsIn(customerTexts);
+  const hasEditor = urls.some((u) => isEditorLink(u));
+  const hasNonEditorUrl = urls.some((u) => !isEditorLink(u));
+  const mentionsRef = customerTexts.some((t) =>
+    /\b(image|images|screenshot|video|photo|picture|attach|attached|attachment)\b/i.test(t)
+  );
+  return { hasEditor, hasReference: hasNonEditorUrl || hasAttachment || mentionsRef };
+}
+
+// Build ONE message that asks ONLY for the items still missing for this issue
+// type. Returns null when everything required is already present (ok to relay).
+function missingInfoPrompt(type: IssueTypeToken, present: InfoPresence): string | null {
   const need = REQUIRED_INFO[type];
-  if (need.editor && !summaryHasEditorLink(summary)) return need.ask;
-  if (need.reference && !summaryHasReference(summary)) return need.ask;
-  return null;
+  const missing: string[] = [];
+  if (need.editor && !present.hasEditor) missing.push(EDITOR_LABEL);
+  if (need.reference && !present.hasReference) missing.push(REFERENCE_LABEL);
+  if (missing.length === 0) return null;
+  const list = missing.map((m, i) => `${i + 1}️⃣ ${m}`).join("\n");
+  return `Happy to get this to our team! Could you please share:\n${list} 😊`;
 }
 
 type RelayRunner = (
@@ -139,7 +133,22 @@ async function defaultRelayRunner(
   // On classifier failure we fail open (treat as general) so we never block.
   const typeRes = await classifyIssueType(summary);
   const type = typeRes.ok && typeRes.type ? typeRes.type : "general";
-  const missing = missingInfoPrompt(type, summary);
+
+  // Read the FULL conversation so we count info the customer ALREADY provided
+  // (editor link, screenshot, …) anywhere — and never re-ask for it. We add the
+  // summary as a fallback for when the conversation can't be fetched.
+  const { messages } = await fetchConversationMessages(sessionId, creds);
+  const customerTexts = messages
+    .filter((m) => m.from === "user" && m.type === "text" && typeof m.content === "string")
+    .map((m) => m.content as string);
+  customerTexts.push(summary);
+  const hasAttachment = messages.some(
+    (m) => m.from === "user" && (m.type === "file" || m.type === "animation")
+  );
+  const present = detectPresence(customerTexts, hasAttachment);
+
+  // Ask ONCE for only what is still missing; relay as soon as it is all present.
+  const missing = missingInfoPrompt(type, present);
   if (missing) {
     return { posted: false, status: "need_info", prompt: missing };
   }
@@ -234,4 +243,4 @@ async function submitAdditionalRequestHandler(
  * EXPORTS
  ***************************************************************************/
 
-export { submitAdditionalRequestHandler, missingInfoPrompt };
+export { submitAdditionalRequestHandler, missingInfoPrompt, detectPresence };
