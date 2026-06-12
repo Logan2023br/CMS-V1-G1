@@ -121,6 +121,10 @@ function registerSubmitAdditionalRequestTool(server: McpServer): void {
         - If status === "answerable" (next_step_for_user is EMPTY): the tool did NOT relay
           because this is something you can answer yourself. ANSWER the customer's question
           directly from your own PageFly knowledge — do NOT relay it.
+        - If status === "need_info": the tool did NOT relay because it lacks the editor link.
+          Relay next_step_for_user (it asks for the editor link + screenshot + description),
+          collect those from the customer, then call this tool AGAIN with them in
+          request_summary. Do NOT post to the team until you have them.
         - Otherwise reply to the customer with next_step_for_user VERBATIM (in their language).
         - status tells you the internal outcome: 'posted' (relayed to TS), 'awaiting_start'
           (no TS has taken the case yet — the request is held and will be relayed once a TS

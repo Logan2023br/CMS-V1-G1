@@ -47,7 +47,7 @@ const SUBMIT_ADDITIONAL_REQUEST_OUTPUT_SHAPE = z.object({
   status: z
     .string()
     .describe(
-      "Internal outcome: 'posted', 'awaiting_start' (no TS has taken the case yet — held until they do), 'already_posted', 'no_slack_thread', 'post_failed', 'answerable' (NOT relayed — you should answer it yourself), or 'not_configured'."
+      "Internal outcome: 'posted', 'awaiting_start' (no TS has taken the case yet — held until they do), 'already_posted', 'no_slack_thread', 'post_failed', 'answerable' (NOT relayed — answer it yourself), 'need_info' (NOT relayed — gather the editor link + details first, then call again), or 'not_configured'."
     ),
 
   next_step_for_user: z

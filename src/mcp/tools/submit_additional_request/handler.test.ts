@@ -49,6 +49,17 @@ test("submitAdditionalRequest: answerable → relayed false, empty next step (Hu
   assert.equal(out.next_step_for_user, "");
 });
 
+test("submitAdditionalRequest: need_info → relayed false, asks for editor link + details", async () => {
+  const out = await submitAdditionalRequestHandler(
+    { request_summary: "Customer cannot scroll the page", crisp_session_id: "sess" },
+    async () => ({ posted: false, status: "need_info" }),
+    fixedReply
+  );
+  assert.equal(out.relayed, false);
+  assert.equal(out.status, "need_info");
+  assert.match(out.next_step_for_user, /editor link/i);
+});
+
 test("submitAdditionalRequest: passes session id and summary through to the relay runner", async () => {
   let captured: { sessionId: string; summary: string } | null = null;
   await submitAdditionalRequestHandler(

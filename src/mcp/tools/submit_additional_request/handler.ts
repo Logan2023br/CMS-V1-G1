@@ -5,6 +5,7 @@
 import { readCrispCreds } from "@/lib/crisp.js";
 import { readSlackToken } from "@/lib/slack.js";
 import { generateCustomerReply, classifyAnswerable } from "@/lib/anthropic.js";
+import { isEditorLink } from "@/lib/escalation-shared.js";
 import {
   relayAdditionalRequest,
   buildRelayDeps,
@@ -32,8 +33,17 @@ interface RelayOutcome {
     | "post_failed"
     | "nothing_pending"
     | "answerable"
+    | "need_info"
     | "not_configured";
   error?: string;
+}
+
+// True if the summary contains a PageFly editor link — the minimum debug info
+// the TS needs before we relay a bug. (Hugo must have gathered it from the
+// customer and included it in request_summary.)
+function summaryHasEditorLink(summary: string): boolean {
+  const urls = summary.match(/https?:\/\/[^\s)]+/gi) ?? [];
+  return urls.some((u) => isEditorLink(u));
 }
 
 type RelayRunner = (
@@ -62,6 +72,13 @@ async function defaultRelayRunner(
     return { posted: false, status: "answerable" };
   }
 
+  // GUARD: a bug that needs the TS must carry the editor link (the key debug
+  // detail). If it is missing, do NOT post — make Hugo gather the full info
+  // (editor link + screenshot + description) first, then post once.
+  if (!summaryHasEditorLink(summary)) {
+    return { posted: false, status: "need_info" };
+  }
+
   const result = await relayAdditionalRequest(
     sessionId,
     summary,
@@ -80,6 +97,11 @@ type ReplyFn = (customerLastMessage: string | undefined) => Promise<string>;
 // Neutral fallback (English) if the language-aware generation fails.
 const FALLBACK_REPLY_EN =
   "Got it 👍 We're on it and will reply right here with an update soon.";
+
+// Sent when the request needs the TS but lacks the editor link → ask for the
+// full debug info before relaying.
+const NEED_INFO_MSG =
+  "Happy to get this to our team! Could you please share: (1) the PageFly editor link of the affected page, (2) a screenshot or short video showing the problem, and (3) a brief description of what's happening? 😊";
 
 async function defaultReply(
   customerLastMessage: string | undefined
@@ -111,6 +133,12 @@ async function submitAdditionalRequestHandler(
   if (outcome.status === "answerable") {
     console.log(`[submit_additional_request] session=${sessionId} answerable → Hugo answers it`);
     return { relayed: false, status: "answerable", next_step_for_user: "" };
+  }
+
+  // "need_info" → not enough debug info to relay; ask the customer for it.
+  if (outcome.status === "need_info") {
+    console.log(`[submit_additional_request] session=${sessionId} need_info → asking for editor link + details`);
+    return { relayed: false, status: "need_info", next_step_for_user: NEED_INFO_MSG };
   }
 
   // The customer-facing reply is positive in every case — we never expose an
