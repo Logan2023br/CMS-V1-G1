@@ -43,6 +43,20 @@ function registerSubmitAdditionalRequestTool(server: McpServer): void {
         the new issue is a fresh case, so call the matching escalate_* tool instead.
 
         ===========================================================
+        STEP 0 — TRY TO ANSWER IT YOURSELF FIRST. ONLY RELAY WHAT YOU CANNOT.
+        ===========================================================
+
+        Before relaying ANYTHING, ANSWER the customer's question yourself from your own
+        PageFly knowledge whenever you can. Most HOW-TO / usage / general questions you CAN
+        and MUST answer directly — do NOT relay them. Answer yourself, for example: how to
+        change text color / font / size / spacing, how to add or style an element/section,
+        how to use a PageFly feature, plan / billing / how-to-upgrade questions, general
+        "how do I…" questions. ONLY call this tool when the request genuinely needs the
+        technical team to access or debug the store and you truly cannot answer it (a real
+        bug / broken behaviour that needs investigation). If you can answer it, answer it and
+        do NOT call this tool.
+
+        ===========================================================
         YOU MUST ASK FIRST, THEN POST — NEVER POST BEFORE ASKING
         ===========================================================
 
@@ -77,7 +91,9 @@ function registerSubmitAdditionalRequestTool(server: McpServer): void {
         • A status / progress question ("any update?", "is it fixed yet?", "how long more?").
           Do NOT ping the TS for these — just reassure the customer the team is on it and will
           update them. These are NOT new requests.
-        • Small talk or a question you can answer yourself (e.g. "how do I upgrade my plan?").
+        • ANY question you can answer yourself — how-to / usage / styling (e.g. "how do I
+          change my text color?", "how do I change the font?", "how do I add a section?",
+          "how do I upgrade my plan?"). Answer these directly; NEVER relay them.
         • The conversation's FIRST issue (use the matching escalate_* tool), or any request
           AFTER the current issue is already resolved (handle that as a new case).
 
