@@ -4,7 +4,12 @@
 
 import { readCrispCreds } from "@/lib/crisp.js";
 import { readSlackToken } from "@/lib/slack.js";
-import { generateCustomerReply, classifyAnswerable } from "@/lib/anthropic.js";
+import {
+  generateCustomerReply,
+  classifyAnswerable,
+  classifyIssueType,
+  type IssueTypeToken,
+} from "@/lib/anthropic.js";
 import { isEditorLink } from "@/lib/escalation-shared.js";
 import {
   relayAdditionalRequest,
@@ -36,14 +41,70 @@ interface RelayOutcome {
     | "need_info"
     | "not_configured";
   error?: string;
+  prompt?: string; // for need_info: the (type-specific) message asking for the missing info
 }
 
-// True if the summary contains a PageFly editor link — the minimum debug info
-// the TS needs before we relay a bug. (Hugo must have gathered it from the
-// customer and included it in request_summary.)
+// Per-issue-type debug info required before relaying — mirrors what each
+// escalate_* tool asks for. "general" needs no page editor link.
+interface RequiredInfo {
+  editor: boolean; // a PageFly editor link of the affected page
+  reference: boolean; // a screenshot / video / reference URL
+  ask: string; // customer-facing message listing what to provide for this type
+}
+
+const REQUIRED_INFO: Record<IssueTypeToken, RequiredInfo> = {
+  animation: {
+    editor: true,
+    reference: true,
+    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the page, (2) a reference link or image/video of the effect you want, (3) whether we may publish or only save, and (4) a short description. 😊",
+  },
+  page_broken: {
+    editor: true,
+    reference: false,
+    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the affected page, (2) a screenshot/video if you can, (3) whether we may publish or only save, and (4) a short description of what's happening. 😊",
+  },
+  section: {
+    editor: true,
+    reference: false,
+    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the page, (2) a screenshot/video if you can, (3) whether we may publish or only save, and (4) a short description. 😊",
+  },
+  horizontal_scroll: {
+    editor: true,
+    reference: false,
+    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the page, (2) a screenshot/video if you can, (3) whether we may publish or only save, and (4) a short description. 😊",
+  },
+  speed: {
+    editor: true,
+    reference: false,
+    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the slow page, (2) whether we may publish or only save, and (3) a short description. 😊",
+  },
+  theme: {
+    editor: true,
+    reference: false,
+    ask: "Happy to get this to our team! Please share: (1) the PageFly editor link of the page, (2) a screenshot/video if you can, (3) whether we may publish or only save, and (4) a short description. 😊",
+  },
+  general: { editor: false, reference: false, ask: "" },
+};
+
 function summaryHasEditorLink(summary: string): boolean {
   const urls = summary.match(/https?:\/\/[^\s)]+/gi) ?? [];
   return urls.some((u) => isEditorLink(u));
+}
+
+// Reference = any non-editor URL, or a mention of an attached image/video.
+function summaryHasReference(summary: string): boolean {
+  const urls = summary.match(/https?:\/\/[^\s)]+/gi) ?? [];
+  if (urls.some((u) => !isEditorLink(u))) return true;
+  return /\b(image|images|screenshot|video|photo|picture|attach|attached|attachment)\b/i.test(summary);
+}
+
+// Per-type gate: does the summary carry the debug info this issue type needs?
+// Returns the ask message if something required is missing, else null (ok to relay).
+function missingInfoPrompt(type: IssueTypeToken, summary: string): string | null {
+  const need = REQUIRED_INFO[type];
+  if (need.editor && !summaryHasEditorLink(summary)) return need.ask;
+  if (need.reference && !summaryHasReference(summary)) return need.ask;
+  return null;
 }
 
 type RelayRunner = (
@@ -72,11 +133,15 @@ async function defaultRelayRunner(
     return { posted: false, status: "answerable" };
   }
 
-  // GUARD: a bug that needs the TS must carry the editor link (the key debug
-  // detail). If it is missing, do NOT post — make Hugo gather the full info
-  // (editor link + screenshot + description) first, then post once.
-  if (!summaryHasEditorLink(summary)) {
-    return { posted: false, status: "need_info" };
+  // GUARD: gather the debug info THIS issue type needs before relaying. We map
+  // the issue to its escalate_* category and require what that category requires
+  // (editor link, reference, etc.); a "general" store-wide issue needs none.
+  // On classifier failure we fail open (treat as general) so we never block.
+  const typeRes = await classifyIssueType(summary);
+  const type = typeRes.ok && typeRes.type ? typeRes.type : "general";
+  const missing = missingInfoPrompt(type, summary);
+  if (missing) {
+    return { posted: false, status: "need_info", prompt: missing };
   }
 
   const result = await relayAdditionalRequest(
@@ -135,10 +200,15 @@ async function submitAdditionalRequestHandler(
     return { relayed: false, status: "answerable", next_step_for_user: "" };
   }
 
-  // "need_info" → not enough debug info to relay; ask the customer for it.
+  // "need_info" → not enough debug info to relay; ask the customer for what this
+  // issue type needs (type-specific message), falling back to a generic prompt.
   if (outcome.status === "need_info") {
-    console.log(`[submit_additional_request] session=${sessionId} need_info → asking for editor link + details`);
-    return { relayed: false, status: "need_info", next_step_for_user: NEED_INFO_MSG };
+    console.log(`[submit_additional_request] session=${sessionId} need_info → asking for required details`);
+    return {
+      relayed: false,
+      status: "need_info",
+      next_step_for_user: outcome.prompt ?? NEED_INFO_MSG,
+    };
   }
 
   // The customer-facing reply is positive in every case — we never expose an
@@ -164,4 +234,4 @@ async function submitAdditionalRequestHandler(
  * EXPORTS
  ***************************************************************************/
 
-export { submitAdditionalRequestHandler };
+export { submitAdditionalRequestHandler, missingInfoPrompt };

@@ -13,6 +13,7 @@ import {
   parseFollowupKindResponse,
   parseUrgencyResponse,
   parseAnswerableResponse,
+  parseIssueTypeResponse,
 } from "./anthropic.ts";
 
 test("hasHugoPrefix: case-insensitive match after trim", () => {
@@ -116,6 +117,15 @@ test("parseAnswerableResponse: NEEDS_TS => needs_ts, else answerable (default)",
   assert.equal(parseAnswerableResponse("NEEDS_TS"), "needs_ts");
   assert.equal(parseAnswerableResponse("ANSWERABLE"), "answerable");
   assert.equal(parseAnswerableResponse("anything"), "answerable");
+});
+
+test("parseIssueTypeResponse: tokens map; unknown => general", () => {
+  assert.equal(parseIssueTypeResponse("ANIMATION"), "animation");
+  assert.equal(parseIssueTypeResponse("PAGE_BROKEN"), "page_broken");
+  assert.equal(parseIssueTypeResponse("HORIZONTAL_SCROLL"), "horizontal_scroll");
+  assert.equal(parseIssueTypeResponse("THEME"), "theme");
+  assert.equal(parseIssueTypeResponse("GENERAL"), "general");
+  assert.equal(parseIssueTypeResponse("weird"), "general");
 });
 
 test("parseClassifyResponse: anything unclear => relay (safe default)", () => {

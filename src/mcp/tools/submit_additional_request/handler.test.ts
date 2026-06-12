@@ -1,6 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { submitAdditionalRequestHandler } from "./handler.ts";
+import { submitAdditionalRequestHandler, missingInfoPrompt } from "./handler.ts";
+
+const EDITOR = "https://admin.shopify.com/store/x/apps/pagefly/editor?id=abc&type=page";
+
+test("missingInfoPrompt: page_broken without editor link → asks", () => {
+  assert.notEqual(missingInfoPrompt("page_broken", "cart drawer not updating"), null);
+});
+
+test("missingInfoPrompt: page_broken WITH editor link → ok (null)", () => {
+  assert.equal(missingInfoPrompt("page_broken", `cart broken ${EDITOR}`), null);
+});
+
+test("missingInfoPrompt: animation needs editor AND a reference", () => {
+  // editor present but no reference → still asks
+  assert.notEqual(missingInfoPrompt("animation", `effect not working ${EDITOR}`), null);
+  // editor + reference (image mention) → ok
+  assert.equal(missingInfoPrompt("animation", `effect not working ${EDITOR}, see attached video`), null);
+});
+
+test("missingInfoPrompt: general issue needs nothing → ok (null)", () => {
+  assert.equal(missingInfoPrompt("general", "analytics not tracking store-wide"), null);
+});
 
 const fixedReply = async () => "Đã chuyển yêu cầu cho team kỹ thuật giúp bạn nhé 😊";
 

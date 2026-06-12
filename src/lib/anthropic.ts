@@ -377,6 +377,59 @@ async function classifyAnswerable(
 }
 
 /**************************************************************************
+ * ISSUE-TYPE CLASSIFIER — which escalate_* category a bug belongs to, so we
+ * gather exactly the debug info THAT category needs before relaying to the TS.
+ ***************************************************************************/
+
+type IssueTypeToken =
+  | "animation"
+  | "page_broken"
+  | "section"
+  | "horizontal_scroll"
+  | "speed"
+  | "theme"
+  | "general";
+
+const ISSUE_TYPE_SYSTEM_PROMPT =
+  `Classify a customer's PageFly problem into the category that best matches, for ` +
+  `routing to the technical team. Output ONLY one token.\n\n` +
+  `- ANIMATION: an animation/effect not working, or wanting to build/replicate an effect.\n` +
+  `- PAGE_BROKEN: a page renders broken / does not load / elements break (incl. add-to-cart ` +
+  `or cart-drawer not updating, bundle not working on the live page).\n` +
+  `- SECTION: a specific section is broken or misbehaving.\n` +
+  `- HORIZONTAL_SCROLL: unwanted horizontal scrolling, or the page cannot scroll properly.\n` +
+  `- SPEED: the page loads slowly / poor performance.\n` +
+  `- THEME: the Shopify theme overrides PageFly styles.\n` +
+  `- GENERAL: a store-wide / non-page-specific issue that does NOT need a specific page's ` +
+  `editor link (e.g. app not installing, analytics not tracking, billing).\n\n` +
+  `Judge by the MEANING in ANY language; examples are illustrative ONLY.\n\n` +
+  `Output ONLY one token: ANIMATION, PAGE_BROKEN, SECTION, HORIZONTAL_SCROLL, SPEED, THEME, or GENERAL.`;
+
+function parseIssueTypeResponse(rawText: string): IssueTypeToken {
+  const t = rawText.trim().toUpperCase();
+  if (t.startsWith("ANIMATION")) return "animation";
+  if (t.startsWith("PAGE_BROKEN")) return "page_broken";
+  if (t.startsWith("SECTION")) return "section";
+  if (t.startsWith("HORIZONTAL_SCROLL")) return "horizontal_scroll";
+  if (t.startsWith("SPEED")) return "speed";
+  if (t.startsWith("THEME")) return "theme";
+  return "general";
+}
+
+async function classifyIssueType(
+  requestText: string
+): Promise<{ ok: boolean; type?: IssueTypeToken; error?: string }> {
+  const result = await callClaude({
+    system: ISSUE_TYPE_SYSTEM_PROMPT,
+    userMessage: `Customer's request:\n${JSON.stringify(requestText)}`,
+  });
+  if (!result.ok || !result.text) {
+    return { ok: false, error: result.error ?? "classifier returned no text" };
+  }
+  return { ok: true, type: parseIssueTypeResponse(result.text) };
+}
+
+/**************************************************************************
  * NOTE PREFIX UTIL
  ***************************************************************************/
 
@@ -598,6 +651,9 @@ export {
   type FollowupKindToken,
   classifyAnswerable,
   parseAnswerableResponse,
+  classifyIssueType,
+  parseIssueTypeResponse,
+  type IssueTypeToken,
   NOTE_TRIGGER_PREFIX,
   SYSTEM_PROMPT,
   type TsNoteIntent,
