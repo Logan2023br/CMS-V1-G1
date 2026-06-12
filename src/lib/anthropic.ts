@@ -335,6 +335,46 @@ async function classifyUrgency(
 }
 
 /**************************************************************************
+ * ANSWERABLE CLASSIFIER — can a knowledgeable PageFly support agent ANSWER
+ * this request from general product knowledge, or does it genuinely NEED the
+ * technical team to access & debug the store? A guard so an answerable how-to
+ * question is never relayed to the TS by mistake.
+ ***************************************************************************/
+
+const ANSWERABLE_SYSTEM_PROMPT =
+  `You decide whether a customer's PageFly support request can be ANSWERED by a ` +
+  `knowledgeable PageFly support agent from general product knowledge, or whether it ` +
+  `genuinely NEEDS the technical team to access and debug the store.\n\n` +
+  `- ANSWERABLE: a how-to / usage / styling / configuration / plan question a support ` +
+  `agent can explain with steps. Examples: "how to change text color", "how to change ` +
+  `the font / size / spacing", "how to add or style a section/element", "how to use ` +
+  `feature X", "how to upgrade my plan", "where is setting Y".\n` +
+  `- NEEDS_TS: a bug or broken behaviour that requires investigating/debugging the live ` +
+  `store or code. Examples: "Add to Cart does not update the cart drawer", "animation ` +
+  `not working", "page broken after theme change", "horizontal scroll on mobile", ` +
+  `"analytics not tracking".\n\n` +
+  `Judge by the MEANING in ANY language; examples are illustrative ONLY. When unsure ` +
+  `whether it can be answered, prefer ANSWERABLE (the agent should try to answer first).\n\n` +
+  `Output ONLY one token: ANSWERABLE or NEEDS_TS.`;
+
+function parseAnswerableResponse(rawText: string): "answerable" | "needs_ts" {
+  return rawText.trim().toUpperCase().startsWith("NEEDS_TS") ? "needs_ts" : "answerable";
+}
+
+async function classifyAnswerable(
+  requestText: string
+): Promise<{ ok: boolean; verdict?: "answerable" | "needs_ts"; error?: string }> {
+  const result = await callClaude({
+    system: ANSWERABLE_SYSTEM_PROMPT,
+    userMessage: `Customer's request:\n${JSON.stringify(requestText)}`,
+  });
+  if (!result.ok || !result.text) {
+    return { ok: false, error: result.error ?? "classifier returned no text" };
+  }
+  return { ok: true, verdict: parseAnswerableResponse(result.text) };
+}
+
+/**************************************************************************
  * NOTE PREFIX UTIL
  ***************************************************************************/
 
@@ -554,6 +594,8 @@ export {
   classifyUrgency,
   parseUrgencyResponse,
   type FollowupKindToken,
+  classifyAnswerable,
+  parseAnswerableResponse,
   NOTE_TRIGGER_PREFIX,
   SYSTEM_PROMPT,
   type TsNoteIntent,

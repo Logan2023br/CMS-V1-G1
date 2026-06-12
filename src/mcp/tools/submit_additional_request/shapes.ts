@@ -47,13 +47,13 @@ const SUBMIT_ADDITIONAL_REQUEST_OUTPUT_SHAPE = z.object({
   status: z
     .string()
     .describe(
-      "Internal outcome: 'posted', 'awaiting_start' (no TS has taken the case yet — held until they do), 'already_posted', 'no_slack_thread', 'post_failed', or 'not_configured'."
+      "Internal outcome: 'posted', 'awaiting_start' (no TS has taken the case yet — held until they do), 'already_posted', 'no_slack_thread', 'post_failed', 'answerable' (NOT relayed — you should answer it yourself), or 'not_configured'."
     ),
 
   next_step_for_user: z
     .string()
     .describe(
-      "Exact message Hugo should say to the customer next, already in the customer's language. Relay it VERBATIM."
+      "Exact message Hugo should say to the customer next, in the customer's language — relay VERBATIM. EMPTY when status is 'answerable': in that case do NOT relay anything, ANSWER the customer's question yourself."
     ),
 
   error: z.string().optional(),

@@ -112,11 +112,13 @@ function registerSubmitAdditionalRequestTool(server: McpServer): void {
         OUTPUT HANDLING
         ===========================================================
 
-        - Reply to the customer with next_step_for_user VERBATIM (already in their language).
+        - If status === "answerable" (next_step_for_user is EMPTY): the tool did NOT relay
+          because this is something you can answer yourself. ANSWER the customer's question
+          directly from your own PageFly knowledge — do NOT relay it.
+        - Otherwise reply to the customer with next_step_for_user VERBATIM (in their language).
         - status tells you the internal outcome: 'posted' (relayed to TS), 'awaiting_start'
           (no TS has taken the case yet — the request is held and will be relayed once a TS
-          starts; you do NOT need to do anything), or an error status. Either way, the
-          customer-facing next_step_for_user is safe to relay.
+          starts; you do NOT need to do anything), or an error status.
         - Do NOT post anything to Slack yourself; the tool does it.
       `,
       inputSchema: SUBMIT_ADDITIONAL_REQUEST_INPUT_SHAPE,

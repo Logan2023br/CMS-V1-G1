@@ -4,7 +4,7 @@
 
 import { readCrispCreds } from "@/lib/crisp.js";
 import { readSlackToken } from "@/lib/slack.js";
-import { generateCustomerReply } from "@/lib/anthropic.js";
+import { generateCustomerReply, classifyAnswerable } from "@/lib/anthropic.js";
 import {
   relayAdditionalRequest,
   buildRelayDeps,
@@ -31,6 +31,7 @@ interface RelayOutcome {
     | "no_slack_thread"
     | "post_failed"
     | "nothing_pending"
+    | "answerable"
     | "not_configured";
   error?: string;
 }
@@ -52,6 +53,15 @@ async function defaultRelayRunner(
   if (!token) {
     return { posted: false, status: "not_configured", error: "SLACK_BOT_TOKEN missing." };
   }
+
+  // GUARD: never relay a request Hugo could answer itself (how-to / usage / styling).
+  // Only genuine "needs the TS to debug the store" requests reach Slack. On classifier
+  // failure we fail open (allow the relay) so real escalations are never blocked.
+  const answerable = await classifyAnswerable(summary);
+  if (answerable.ok && answerable.verdict === "answerable") {
+    return { posted: false, status: "answerable" };
+  }
+
   const result = await relayAdditionalRequest(
     sessionId,
     summary,
@@ -96,6 +106,12 @@ async function submitAdditionalRequestHandler(
   const sessionId = input.crisp_session_id ?? "";
 
   const outcome = await relayRunner(sessionId, input.request_summary);
+
+  // "answerable" → do NOT send a canned reply; Hugo must answer the question itself.
+  if (outcome.status === "answerable") {
+    console.log(`[submit_additional_request] session=${sessionId} answerable → Hugo answers it`);
+    return { relayed: false, status: "answerable", next_step_for_user: "" };
+  }
 
   // The customer-facing reply is positive in every case — we never expose an
   // internal relay failure to the customer; failures are surfaced to logs and

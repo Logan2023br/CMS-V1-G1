@@ -12,6 +12,7 @@ import {
   parseAccessGrantedResponse,
   parseFollowupKindResponse,
   parseUrgencyResponse,
+  parseAnswerableResponse,
 } from "./anthropic.ts";
 
 test("hasHugoPrefix: case-insensitive match after trim", () => {
@@ -109,6 +110,12 @@ test("parseUrgencyResponse: URGENT => true, else false", () => {
   assert.equal(parseUrgencyResponse("URGENT"), true);
   assert.equal(parseUrgencyResponse("NORMAL"), false);
   assert.equal(parseUrgencyResponse(""), false);
+});
+
+test("parseAnswerableResponse: NEEDS_TS => needs_ts, else answerable (default)", () => {
+  assert.equal(parseAnswerableResponse("NEEDS_TS"), "needs_ts");
+  assert.equal(parseAnswerableResponse("ANSWERABLE"), "answerable");
+  assert.equal(parseAnswerableResponse("anything"), "answerable");
 });
 
 test("parseClassifyResponse: anything unclear => relay (safe default)", () => {

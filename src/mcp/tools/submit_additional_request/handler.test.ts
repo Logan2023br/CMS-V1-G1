@@ -38,6 +38,17 @@ test("submitAdditionalRequest: not_configured → relayed false, error surfaced,
   assert.equal(out.next_step_for_user.length > 0, true);
 });
 
+test("submitAdditionalRequest: answerable → relayed false, empty next step (Hugo answers)", async () => {
+  const out = await submitAdditionalRequestHandler(
+    { request_summary: "How do I change my text color?", crisp_session_id: "sess" },
+    async () => ({ posted: false, status: "answerable" }),
+    fixedReply
+  );
+  assert.equal(out.relayed, false);
+  assert.equal(out.status, "answerable");
+  assert.equal(out.next_step_for_user, "");
+});
+
 test("submitAdditionalRequest: passes session id and summary through to the relay runner", async () => {
   let captured: { sessionId: string; summary: string } | null = null;
   await submitAdditionalRequestHandler(
