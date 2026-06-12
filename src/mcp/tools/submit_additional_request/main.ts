@@ -77,11 +77,17 @@ function registerSubmitAdditionalRequestTool(server: McpServer): void {
         1. If the customer has NOT yet described the new issue concretely (e.g. they only said
            "I have another issue", "can you help with one more thing"), you MUST ASK them what
            it is and gather the details needed to UNDERSTAND it. Do NOT call this tool yet.
-        2. Once you understand it, ask whether they have any OTHER request as well
+        2. If (after Step 0) it is a real problem that NEEDS the TS, GATHER the debug details
+           the TS needs BEFORE posting: the PageFly editor link of the affected page, a
+           screenshot / video or a clear description of the error, and any relevant context.
+           Ask the customer for whatever is missing. Do NOT post until you have ENOUGH info.
+        3. Ask whether they have any OTHER request as well
            ("Bạn còn cần hỗ trợ thêm gì nữa không?" / "Is there anything else?").
-        3. ONLY THEN — when you actually understand the request — call this tool ONCE with a
-           request_summary that clearly DESCRIBES the issue(s) so the TS understands what to
-           do. Never call it with a content-less summary like "customer has more issues".
+        4. ONLY THEN — once you understand it AND have the debug details — call this tool ONCE
+           with a request_summary that clearly DESCRIBES the issue(s) AND includes the editor
+           link + the error description (note if the customer attached an image/video) so the
+           TS can act. Post EXACTLY ONCE, with enough info — never early, never piecemeal,
+           never a content-less summary like "customer has more issues".
 
         ===========================================================
         NEVER CALL THIS TOOL FOR
