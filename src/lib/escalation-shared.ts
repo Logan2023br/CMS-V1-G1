@@ -389,6 +389,20 @@ interface TryPostArgs<TFields> {
   formatNote: (fields: TFields, ticketUrl: string) => string;
 }
 
+// Marker appended to the end of every escalation note so the technical team
+// (and we) can tell which MCP instance created it. This server is cms-v1-g1.
+const SOURCE_MARKER = "(cms-v1-g1)";
+
+// Build the note content and stamp the source marker on a new line at the end.
+// Centralised here so every escalate_* tool's note carries it automatically.
+function buildNoteContent<TFields>(
+  formatNote: (fields: TFields, ticketUrl: string) => string,
+  fields: TFields,
+  ticketUrl: string
+): string {
+  return `${formatNote(fields, ticketUrl)}\n${SOURCE_MARKER}`;
+}
+
 async function tryPostNoteWithScoring<TFields>(
   args: TryPostArgs<TFields>
 ): Promise<PostNoteResult> {
@@ -400,7 +414,7 @@ async function tryPostNoteWithScoring<TFields>(
       posted: false,
       error:
         "Crisp API credentials not configured (set CRISP_WEBSITE_ID, CRISP_IDENTIFIER, CRISP_KEY in .env).",
-      noteContent: formatNote(fields, providedTicketUrl ?? TICKET_URL_FALLBACK),
+      noteContent: buildNoteContent(formatNote, fields, providedTicketUrl ?? TICKET_URL_FALLBACK),
     };
   }
 
@@ -408,7 +422,7 @@ async function tryPostNoteWithScoring<TFields>(
   //    Crisp MCP call) → POST the note directly to that conversation.
   if (hintedSessionId) {
     const ticketUrl = providedTicketUrl ?? buildTicketUrl(creds.websiteId, hintedSessionId);
-    const noteContent = formatNote(fields, ticketUrl);
+    const noteContent = buildNoteContent(formatNote, fields, ticketUrl);
 
     // NOTE: the customer-facing "we've forwarded it, please wait" message is NOT
     // sent here. The tool returns it in next_step_for_user and the AI agent (Hugo)
@@ -468,7 +482,7 @@ async function tryPostNoteWithScoring<TFields>(
     posted: false,
     error:
       "Missing crisp_session_id — Crisp did not provide the conversation session on this MCP request, so the escalation note cannot be posted.",
-    noteContent: formatNote(fields, providedTicketUrl ?? TICKET_URL_FALLBACK),
+    noteContent: buildNoteContent(formatNote, fields, providedTicketUrl ?? TICKET_URL_FALLBACK),
   };
 }
 
