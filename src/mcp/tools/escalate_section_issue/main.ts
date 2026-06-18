@@ -81,7 +81,7 @@ function registerEscalateSectionIssueTool(server: McpServer): void {
         STORE ACCESS — AUTOMATICALLY HANDLED
         ===========================================================
 
-        This tool automatically checks Shopify store access at the start of every call. If access is not granted, it posts an @Logan note internally and returns a wait message in next_step_for_user (in the customer's language). Relay verbatim. Once the customer grants access, they will tell you — call this tool again with the same arguments.
+        This tool automatically checks Shopify store access at the start of every call. If access is not granted, it posts an access-request note (mentioning the on-duty TS) internally and returns a wait message in next_step_for_user (in the customer's language). Relay verbatim. Once the customer grants access, they will tell you — call this tool again with the same arguments.
 
         You do NOT do anything manually about access.
 

@@ -84,7 +84,7 @@ function registerEscalatePageBrokenIssueTool(server: McpServer): void {
         Page-broken issues require Shopify store access for the technical team to debug theme code and publish the fixed page. When you call this tool, it automatically checks whether collaborator access has been granted.
 
         - If access exists → tool proceeds to escalate normally.
-        - If no access yet → tool posts a private @Logan note to request access and returns a wait message in next_step_for_user (in the customer's language). Relay it verbatim. Once the customer grants access, they will tell you. Then call this tool again with the same arguments.
+        - If no access yet → tool posts a private access-request note (mentioning the on-duty TS) and returns a wait message in next_step_for_user (in the customer's language). Relay it verbatim. Once the customer grants access, they will tell you. Then call this tool again with the same arguments.
 
         You do NOT need to do anything manually about access.
 

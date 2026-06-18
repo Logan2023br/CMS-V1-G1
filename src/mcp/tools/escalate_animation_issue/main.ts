@@ -86,7 +86,7 @@ function registerEscalateAnimationIssueTool(server: McpServer): void {
         Animation requests require Shopify store access for the technical team to edit theme code or PageFly elements. When you call this tool, it automatically checks whether collaborator access has been granted.
 
         - If access exists → tool proceeds to escalate normally.
-        - If no access yet → tool posts a private @Logan note to request access, and returns a wait message in next_step_for_user (in the customer's language). Relay it verbatim. The system handles the access flow end-to-end; once the customer grants access, they will tell you. Then call this tool again with the same arguments.
+        - If no access yet → tool posts a private access-request note (mentioning the on-duty TS) and returns a wait message in next_step_for_user (in the customer's language). Relay it verbatim. The system handles the access flow end-to-end; once the customer grants access, they will tell you. Then call this tool again with the same arguments.
 
         You do NOT need to do anything manually about access.
 
