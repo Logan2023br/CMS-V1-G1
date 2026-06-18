@@ -72,9 +72,9 @@ test("buildAccessRequestNote mentions the on-duty TS by name + the permissions, 
 });
 
 test("buildAccessRequest tags the on-duty TS's crispId and stamps the marker", () => {
-  const ts = { name: "Dan", crispId: "f4563d04-1adc-4360-8a4a-b5eaf929d3e8" };
+  const ts = { name: "Dan", crispId: "4d04b661-55a9-4763-8d94-ccb1613b980f" };
   const { content, mentions } = buildAccessRequest(ts, "https://shop.io");
-  assert.deepEqual(mentions, ["f4563d04-1adc-4360-8a4a-b5eaf929d3e8"]);
+  assert.deepEqual(mentions, ["4d04b661-55a9-4763-8d94-ccb1613b980f"]);
   assert.match(content, /@Dan/);
   assert.match(content, /\[access-requested\]/);
 });

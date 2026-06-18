@@ -31,7 +31,7 @@ const TS_MEMBERS: Record<string, TsMember> = {
   Adrian: { name: "Adrian", crispId: "a2af1c4e-1418-427e-9372-0f11bcdac1cb" },
   Mahedi: { name: "Mahedi", crispId: "f451cb33-ae68-4aad-831a-7570fc0d916a" },
   Abed: { name: "Abed", crispId: "3b8c7f1e-e4be-4003-9238-27b17260f681" },
-  Dan: { name: "Dan", crispId: "f4563d04-1adc-4360-8a4a-b5eaf929d3e8" },
+  Dan: { name: "Dan", crispId: "4d04b661-55a9-4763-8d94-ccb1613b980f" },
   Marcel: { name: "Marcel", crispId: "901273a2-fdcb-43d5-9400-fe58544ea192" },
   Aldwin: { name: "Aldwin", crispId: "b7b64ecf-e4d2-4aee-bc55-ce2d5c0a10e2" },
 };
