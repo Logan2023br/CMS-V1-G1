@@ -60,10 +60,12 @@ new files, apply edits identically):
 - The per-repo source marker (e.g. `(cms-v1-g1)`) — keep each repo's own marker.
 
 ## Roster data check (one-time, all variants share it)
-All 9 UUIDs in `ts-roster.ts` were verified as real Crisp operators. One open
-item to confirm with the team: roster name **"Dan" (f4563d04-…)** resolves to
-Crisp operator **"Brock Olorunshola"** — confirm it is the right person.
-("Abed" = Crisp "Abid Hossain" — minor spelling, same person.)
+All 9 UUIDs in `ts-roster.ts` were verified against Crisp operators/list and are
+correct (use this exact data in every variant):
+- "Dan" = `4d04b661-55a9-4763-8d94-ccb1613b980f` (Dan segun). NOTE: an earlier
+  draft used `f4563d04-…` which is actually **Brock Olorunshola** — do NOT use it.
+- "Abed" = `3b8c7f1e-…` (Crisp "Abid Hossain" — minor spelling, same person).
+- All others match their own name.
 
 ## Verify after applying (every variant)
 ```
@@ -79,12 +81,12 @@ or references an unknown TS name — that is your safety net.
 ## FULL UNIFIED DIFF (100% source of truth)
 
 Apply this exactly for the verbatim files; use it as the reference for the
-adapted tool files.
+adapted tool files. (src changes only — corrected Dan UUID included.)
 
 ```diff
 diff --git a/src/data/ts-roster.ts b/src/data/ts-roster.ts
 new file mode 100644
-index 0000000..879865a
+index 0000000..700b9c0
 --- /dev/null
 +++ b/src/data/ts-roster.ts
 @@ -0,0 +1,50 @@
@@ -121,7 +123,7 @@ index 0000000..879865a
 +  Adrian: { name: "Adrian", crispId: "a2af1c4e-1418-427e-9372-0f11bcdac1cb" },
 +  Mahedi: { name: "Mahedi", crispId: "f451cb33-ae68-4aad-831a-7570fc0d916a" },
 +  Abed: { name: "Abed", crispId: "3b8c7f1e-e4be-4003-9238-27b17260f681" },
-+  Dan: { name: "Dan", crispId: "f4563d04-1adc-4360-8a4a-b5eaf929d3e8" },
++  Dan: { name: "Dan", crispId: "4d04b661-55a9-4763-8d94-ccb1613b980f" },
 +  Marcel: { name: "Marcel", crispId: "901273a2-fdcb-43d5-9400-fe58544ea192" },
 +  Aldwin: { name: "Aldwin", crispId: "b7b64ecf-e4d2-4aee-bc55-ce2d5c0a10e2" },
 +};
@@ -821,7 +823,7 @@ index 0000000..fa6b4d8
 +
 +export { tsForShift, rosterWeekday };
 diff --git a/src/lib/store-access.test.ts b/src/lib/store-access.test.ts
-index fc3b3dc..4637063 100644
+index fc3b3dc..cb94edf 100644
 --- a/src/lib/store-access.test.ts
 +++ b/src/lib/store-access.test.ts
 @@ -5,7 +5,8 @@ import {
@@ -852,9 +854,9 @@ index fc3b3dc..4637063 100644
 +});
 +
 +test("buildAccessRequest tags the on-duty TS's crispId and stamps the marker", () => {
-+  const ts = { name: "Dan", crispId: "f4563d04-1adc-4360-8a4a-b5eaf929d3e8" };
++  const ts = { name: "Dan", crispId: "4d04b661-55a9-4763-8d94-ccb1613b980f" };
 +  const { content, mentions } = buildAccessRequest(ts, "https://shop.io");
-+  assert.deepEqual(mentions, ["f4563d04-1adc-4360-8a4a-b5eaf929d3e8"]);
++  assert.deepEqual(mentions, ["4d04b661-55a9-4763-8d94-ccb1613b980f"]);
 +  assert.match(content, /@Dan/);
 +  assert.match(content, /\[access-requested\]/);
  });
